@@ -81,20 +81,6 @@
   .spbtn:disabled{opacity:.32;cursor:default}
   .spbtn small{display:block;font-size:10px;font-weight:600;color:var(--dim);margin-top:2px}
   .spbtn.on small{color:#ffd166}
-  .danger{position:absolute;inset:0;z-index:5;pointer-events:none;opacity:0;
-    background:
-      radial-gradient(ellipse at 50% 88%, rgba(255,40,70,.5), rgba(255,40,70,0) 46%),
-      radial-gradient(ellipse at 50% 50%, rgba(255,0,30,0) 58%, rgba(255,0,30,.5) 100%);
-    box-shadow:inset 0 0 0 5px rgba(255,50,80,.8), inset 0 0 34px rgba(255,0,40,.5);
-    transition:opacity .06s linear}
-  .danger.on{opacity:1;animation:dangerPulse .42s ease-in-out infinite alternate}
-  @keyframes dangerPulse{from{opacity:.62}to{opacity:1}}
-  .dangertxt{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%) scale(.9);
-    z-index:6;pointer-events:none;opacity:0;font-weight:900;font-size:30px;letter-spacing:.08em;
-    color:#fff;text-shadow:0 0 18px rgba(255,40,70,.95),0 2px 0 rgba(0,0,0,.4);
-    transition:opacity .08s}
-  .dangertxt.on{opacity:1;animation:dangerTxt .5s ease-in-out infinite alternate}
-  @keyframes dangerTxt{from{transform:translate(-50%,-50%) scale(.86)}to{transform:translate(-50%,-50%) scale(1.06)}}
   .gaugewrap{position:absolute;left:18px;right:18px;top:66px;height:6px;border-radius:99px;
     background:rgba(255,255,255,.13);z-index:9;overflow:hidden;pointer-events:none}
   .gaugewrap i{display:block;height:100%;width:0%;border-radius:99px;
@@ -140,8 +126,6 @@
   </div>
   <div class="turnbadge hide" id="turnBadge">내 공</div>
   <div class="gaugewrap hide" id="gaugewrap"><i id="gaugefill"></i></div>
-  <div class="danger" id="danger"></div>
-  <div class="dangertxt" id="dangertxt">위험!</div>
   <div class="specialbar hide" id="specialbar"></div>
   <div class="toast" id="toast"></div>
   <div class="hint hide" id="hint">위로 튕겨 슛</div>
@@ -241,26 +225,39 @@
   // ---------- 골대 ----------
   const TOP = {cx:W/2, y0:96, y1:206, w:252};
   const BOT = {cx:W/2, y0:H-268, y1:H-158, w:292};
+  const GOLD_ZONE_WIDTH = 52;
+  const BALL_RADIUS = 19;
+  const BALL_SIZES = [12, BALL_RADIUS, 38];
+  const SPRITE_BALLS = {
+    messi: {x:77, y:388, rx:32, ry:32},
+    curl: {x:154, y:385, rx:38, ry:35}
+  };
 
   // 선수 발 위치 (골대 앞, 경기장 안쪽)
   const MY_FOOT  = H - 252;        // 내 캐릭터 발
   const OPP_FOOT = TOP.y1 + 104;  // 상대 캐릭터 발
   const MY_H = 150, OPP_H = 132;
   const BALL_Y = MY_FOOT + 2;     // 내 공 위치(발 앞)
+  const BLOCKER_GOALS = 3;
+  const FIREBALL_GOALS = 4;
+  const BLOCKER_FOOT = OPP_FOOT + 94;
 
   const G = {
     running:false, over:false, sudden:false, suddenTime:20,
     time:60, myScore:0, oppScore:0, myShots:0, oppShots:0, saves:0,
     phase:'mine',
-    ball:{x:W/2, y:BALL_Y, sx:0, sy:0, tx:0, ty:0, arc:0, t:0, dur:1, live:false, spin:0, r:19},
+    ball:{x:W/2, y:BALL_Y, sx:0, sy:0, tx:0, ty:0, arc:0, t:0, dur:1, live:false, spin:0, r:BALL_RADIUS},
     me:{x:W/2, tx:W/2, w:74},
-    opp:{x:W/2, dir:1, speed:2.4, w:74},
+    opp:{x:W/2, dir:1, speed:0},
+    blocker:{x:W/2},
+    rebound:null,
+    fireball:null, fireSlow:0,
     trail:[], particles:[], shake:0, lastT:0, aiDelay:0,
     // 특수 슛
-    gauge:0, gaugeMax:100, selected:null, slowmo:0,
+    gauge:0, gaugeMax:100, selected:null,
     specials:{power:false, curve:false, freeze:false},
-    keeperFrozen:0, nearMiss:0, dangerLevel:0, zoom:1, hitFlash:0,
-    landX:0, landY:0
+    keeperFrozen:0, nearMiss:0,
+    goldZoneX:TOP.cx
   };
 
   // 해금 순서와 조건(이번 판 골 수)
@@ -271,9 +268,9 @@
   ];
 
   const DIFF = [
-    {name:'느긋함', oppSpeed:1.3, aiAim:0.42, aiDelay:1.9, blockW:96, target:5},
-    {name:'보통',  oppSpeed:2.1, aiAim:0.72, aiDelay:1.4, blockW:80, target:5},
-    {name:'독함',  oppSpeed:2.9, aiAim:0.9,  aiDelay:1.0, blockW:66, target:5}
+    {name:'느긋함', oppSpeed:1.6, aiAim:0.42, aiDelay:1.9, blockW:96, target:5},
+    {name:'보통',  oppSpeed:2.6, aiAim:0.72, aiDelay:1.4, blockW:80, target:5},
+    {name:'독함',  oppSpeed:3.6, aiAim:0.9,  aiDelay:1.0, blockW:66, target:5}
   ];
 
   function resetMatch(){
@@ -284,9 +281,10 @@
     G.me.x = W/2; G.me.tx = W/2;
     G.opp.x = W/2; G.opp.dir = 1;
     G.opp.speed = DIFF[diff].oppSpeed;
-    G.gauge = 0; G.selected = null; G.slowmo = 0;
+    G.gauge = 0; G.selected = null;
     G.specials = {power:false, curve:false, freeze:false};
     G.keeperFrozen = 0; G.nearMiss = 0;
+    G.fireSlow = 0;
     buildSpecialBar();
     giveBall('me');
     updateScore();
@@ -295,16 +293,17 @@
   function giveBall(who){
     const b = G.ball;
     b.live = false; b.t = 0; b.spin = 0;
+    b.r = BALL_SIZES[Math.floor(Math.random() * BALL_SIZES.length)];
+    G.rebound = null;
+    G.fireball = null;
     G.trail = [];
-    G.dangerLevel = 0; G.zoom = 1; G.slowmo = 0;
-    $('danger').classList.remove('on');
-    $('dangertxt').classList.remove('on');
     G.me.tx = G.me.x;
     if(who === 'me'){
       G.phase = 'mine';
+      G.goldZoneX = TOP.cx + (G.myShots % 2 === 0 ? -72 : 72);
       b.x = G.me.x; b.y = BALL_Y;
       setBadge('내 공', 'me');
-      setHint('위로 튕겨 슛');
+      setHint(b.r > BALL_RADIUS ? '큰 공은 골대 안쪽으로!' : '황금 구역에 넣으면 특수슛 충전!');
     } else {
       G.phase = 'theirTurn';
       b.x = G.opp.x; b.y = OPP_FOOT - 2;
@@ -321,6 +320,7 @@
       const b = document.createElement('button');
       b.className = 'spbtn';
       b.dataset.id = sp.id;
+      b.title = sp.hint;
       b.innerHTML = sp.icon + ' ' + sp.name + '<small>골 ' + sp.unlock + '개 해금</small>';
       b.addEventListener('click', ()=>{
         if(!G.specials[sp.id]) return;
@@ -349,7 +349,9 @@
       b.disabled = !ready;
       b.classList.toggle('on', G.selected === sp.id);
       b.innerHTML = sp.icon + ' ' + sp.name + '<small>' +
-        (!unlocked ? ('골 ' + sp.unlock + '개 해금') : (ready ? sp.hint : '게이지 ' + Math.floor(G.gauge) + '%')) +
+        (!unlocked ? ('골 ' + sp.unlock + '개 해금') :
+          G.selected === sp.id ? '선택됨 · 위로 튕겨 슛' :
+          ready ? '눌러서 선택' : '충전 ' + Math.floor(G.gauge) + '%') +
         '</small>';
     });
   }
@@ -363,7 +365,7 @@
         showToast(sp.name + ' 해금!', 'info');
       }
     });
-    if(got) refreshSpecialBar();
+    if(got) G.gauge = G.gaugeMax;
   }
 
   function setBadge(t, c){ const e=$('turnBadge'); e.textContent=t; e.className='turnbadge '+c; }
@@ -457,7 +459,7 @@
       b.dur = 0.6;
     }
 
-    if(sp){ G.gauge = 0; G.selected = null; refreshSpecialBar(); }
+    if(sp){ G.gauge = 0; G.selected = null; refreshSpecialBar(); refreshGauge(); }
     G.phase = 'flyingUp';
     setBadge(sp ? (SPECIALS.find(x=>x.id===sp).name + '!') : '슛!', 'me');
     setHint('');
@@ -467,7 +469,7 @@
     const b = G.ball;
     G.oppShots++;
     const D = DIFF[diff];
-    const side = G.me.x < BOT.cx ? -1 : 1;
+    const side = G.me.x < BOT.cx ? 1 : -1;
     const spread = BOT.w/2 - 26;
     let tx;
     if(Math.random() < D.aiAim){
@@ -480,39 +482,54 @@
     b.tx = tx;
     b.ty = BOT.y0 + 30 + Math.random()*50;
     b.arc = 55 + Math.random()*45;
-    b.dur = 1.30 + Math.random()*0.30;   // 반응할 틈을 주고, 대신 압박을 준다
+    b.dur = 1.24 - diff * 0.06 + Math.random()*0.18;
     b.t = 0; b.live = true; b.spin = (tx > b.sx ? 1 : -1)*4;
-    G.landX = tx; G.landY = b.ty;
-    G.dangerLevel = 0; G.zoom = 1;
     G.phase = 'flyingDown';
+    if(G.myScore >= FIREBALL_GOALS) G.fireball = {x:G.me.x, t:0};
     setBadge('막아야 해요', 'them');
     setHint('좌우로 끌어서 막으세요');
   }
 
   // ---------- 판정 ----------
-  function resolveUp(){
+  function deflect(player, direction){
     const b = G.ball;
-    const inGoal = Math.abs(b.tx - TOP.cx) < TOP.w/2 - 10 && b.ty > TOP.y0 && b.ty < TOP.y1;
-    const keeperHalf = DIFF[diff].blockW/2 * (b.special === 'power' ? 0.45 : 1);
-    const saved = inGoal && Math.abs(b.tx - G.opp.x) < keeperHalf;
+    const side = b.x < (player?.x ?? TOP.cx) ? -1 : 1;
+    G.rebound = {player, direction, side, t:0, x:b.x, y:b.y};
+    G.trail = [];
+  }
 
-    if(!inGoal){
-      showToast('빗나감','save'); burst(b.tx,b.ty,'#e2c15c',14);
-      G.gauge = Math.min(G.gaugeMax, G.gauge + 12);
-    } else if(saved){
-      showToast(b.special === 'power' ? '밀어냈다!' : '막혔다','save');
-      burst(b.tx,b.ty,'#ff5d6c',16); G.shake=7;
+  function goalResult(ball, goal){
+    if(ball.ty <= goal.y0 || ball.ty >= goal.y1) return 'miss';
+    const edge = Math.abs(ball.tx - goal.cx);
+    const halfWidth = goal.w/2;
+    if(edge + ball.r < halfWidth) return 'goal';
+    return edge - ball.r <= halfWidth ? 'post' : 'miss';
+  }
+
+  function resolveUp(defender){
+    const b = G.ball;
+    const result = goalResult(b, TOP);
+    if(defender){
+      deflect(defender, 1);
+      showToast(defender === G.blocker ? '추가 수비수가 막았다!' : '골키퍼 선방!','save');
+      burst(b.x,b.y,'#e7f5ee',22); G.shake=7;
       G.gauge = Math.min(G.gaugeMax, G.gauge + 20);
+    } else if(result !== 'goal'){
+      if(result === 'post') deflect(null, 1);
+      showToast(result === 'post' ? '골대에 맞았다!' : '빗나감','save'); burst(b.tx,b.ty,'#e2c15c',14);
+      G.gauge = Math.min(G.gaugeMax, G.gauge + 12);
     } else {
+      const goldGoal = Math.abs(b.tx - G.goldZoneX) <= GOLD_ZONE_WIDTH/2;
       G.myScore++;
       showToast(b.special ? '특수슛 성공!' : '골!','goal');
-      burst(b.tx,b.ty,'#5ee07a', b.special ? 42 : 30); G.shake = b.special ? 13 : 9;
-      G.gauge = Math.min(G.gaugeMax, G.gauge + 30);
+      burst(b.tx,b.ty,goldGoal ? '#ffd166' : '#5ee07a', goldGoal || b.special ? 42 : 30);
+      G.shake = goldGoal || b.special ? 13 : 9;
+      G.gauge = goldGoal ? G.gaugeMax : Math.min(G.gaugeMax, G.gauge + 30);
       updateScore();
       unlockSpecials();
+      if(goldGoal) showToast('황금 골! 특수슛 충전 완료','goal');
     }
     b.live = false; b.special = null; b.curveAmp = 0;
-    $('danger').classList.remove('on');
     refreshSpecialBar(); refreshGauge();
     setTimeout(()=>{
       if(!G.running) return;
@@ -521,39 +538,38 @@
     }, 700);
   }
 
-  function resolveDown(){
+  function resolveDown(saved = false){
     const b = G.ball;
-    const inGoal = Math.abs(b.tx - BOT.cx) < BOT.w/2 - 10 && b.ty > BOT.y0 && b.ty < BOT.y1;
-    const saved = inGoal && Math.abs(b.tx - G.me.x) < G.me.w/2 + 14;
-    const margin = Math.abs(b.tx - G.me.x) - (G.me.w/2 + 14);
+    const result = goalResult(b, BOT);
+    const margin = Math.abs(b.x - G.me.x) - (G.me.w/2 + 14);
 
-    if(!inGoal){
-      showToast('상대 빗나감','save'); burst(b.tx,b.ty,'#e2c15c',14);
-      G.gauge = Math.min(G.gaugeMax, G.gauge + 14);
-    } else if(saved){
+    if(saved){
+      deflect(G.me, -1);
       G.saves++;
       // 아슬아슬하게 막았으면 보너스
       if(margin > -22){
         G.nearMiss++;
         showToast('아슬아슬! +게이지','goal');
-        burst(b.tx,b.ty,'#ffd166',28);
+        burst(b.x,b.y,'#e7f5ee',28);
         G.gauge = Math.min(G.gaugeMax, G.gauge + 40);
       } else {
         showToast('막았다!','goal');
-        burst(b.tx,b.ty,'#5ee07a',24);
+        burst(b.x,b.y,'#5ee07a',24);
         G.gauge = Math.min(G.gaugeMax, G.gauge + 24);
       }
       G.shake = 8;
+    } else if(result !== 'goal'){
+      if(result === 'post') deflect(null, -1);
+      showToast(result === 'post' ? '상대 슛이 골대에 맞았다!' : '상대 빗나감','save');
+      burst(b.tx,b.ty,'#e2c15c',14);
+      G.gauge = Math.min(G.gaugeMax, G.gauge + 14);
     } else {
       G.oppScore++;
       showToast('실점','lose'); burst(b.tx,b.ty,'#ff5d6c',26); G.shake=11;
-      G.gauge = Math.max(0, G.gauge - 12);
+      if(G.gauge < G.gaugeMax) G.gauge = Math.max(0, G.gauge - 12);
       updateScore();
     }
     b.live = false; b.special = null; b.curveAmp = 0;
-    $('danger').classList.remove('on');
-    $('dangertxt').classList.remove('on');
-    G.dangerLevel = 0; G.zoom = 1; G.slowmo = 0;
     refreshSpecialBar(); refreshGauge();
     setTimeout(()=>{
       if(!G.running) return;
@@ -581,7 +597,6 @@
     $('hint').classList.add('hide');
     $('gaugewrap').classList.add('hide');
     $('specialbar').classList.add('hide');
-    $('danger').classList.remove('on');
     $('ovTitle').textContent = win ? '승리' : '패배';
     $('ovBadge').textContent = DIFF[diff].name;
     $('ovScore').textContent = G.myScore + ' : ' + G.oppScore;
@@ -639,8 +654,26 @@
     ctx.restore();
   }
 
+  function drawGoldZone(){
+    const x = G.goldZoneX - GOLD_ZONE_WIDTH/2;
+    const y = TOP.y0 + 5;
+    const h = TOP.y1 - TOP.y0 - 10;
+    ctx.save();
+    ctx.fillStyle = 'rgba(255,209,102,.32)';
+    ctx.fillRect(x, y, GOLD_ZONE_WIDTH, h);
+    ctx.strokeStyle = '#ffd166';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(x, y, GOLD_ZONE_WIDTH, h);
+    ctx.fillStyle = '#fff1b8';
+    ctx.font = 'bold 28px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('★', G.goldZoneX, TOP.y0 - 12);
+    ctx.restore();
+  }
+
   // 캐릭터: 픽셀 스프라이트를 발 기준으로 그림
-  function drawSprite(img, x, footY, h, flip){
+  function drawSprite(sprite, x, footY, h, flip, player){
+    const img = sprites[sprite];
     if(!img || !img.complete || !img.naturalWidth) return;
     const ratio = img.naturalWidth / img.naturalHeight;
     const w = h * ratio;
@@ -649,9 +682,26 @@
     ctx.fillStyle = 'rgba(0,0,0,.34)';
     ctx.beginPath(); ctx.ellipse(x, footY, w*0.34, 9, 0, 0, Math.PI*2); ctx.fill();
     ctx.translate(x, footY);
+    const save = G.rebound;
+    const pose = save?.player === player ? Math.sin(Math.PI * Math.min(save.t / 0.44, 1)) : 0;
+    if(pose > 0){
+      ctx.translate(save.side * 28 * pose, -26 * pose);
+      ctx.rotate(save.side * 0.85 * pose);
+    }
     if(flip) ctx.scale(-1,1);
     ctx.imageSmoothingEnabled = false;
+    ctx.save();
+    const printedBall = SPRITE_BALLS[sprite];
+    if(printedBall){
+      const scale = h / img.naturalHeight;
+      ctx.beginPath();
+      ctx.rect(-w/2, -h, w, h);
+      ctx.ellipse(printedBall.x * scale - w/2, printedBall.y * scale - h,
+                  printedBall.rx * scale, printedBall.ry * scale, 0, 0, Math.PI*2);
+      ctx.clip('evenodd');
+    }
     ctx.drawImage(img, -w/2, -h, w, h);
+    ctx.restore();
     ctx.restore();
     return {w,h};
   }
@@ -670,15 +720,19 @@
     grd.addColorStop(0,'#ffffff'); grd.addColorStop(1,'#c9d2cc');
     ctx.fillStyle = grd;
     ctx.beginPath(); ctx.arc(0,0,r,0,Math.PI*2); ctx.fill();
-    ctx.fillStyle = '#1b1f1d';
-    ctx.beginPath();
+    ctx.clip();
+    ctx.fillStyle = '#171b20';
+    ctx.strokeStyle = '#828b8b';
+    ctx.lineWidth = Math.max(1, r * 0.036);
     for(let i=0;i<5;i++){
       const a = i/5*Math.PI*2 - Math.PI/2;
-      ctx.moveTo(Math.cos(a)*r*0.45, Math.sin(a)*r*0.45);
-      ctx.arc(Math.cos(a)*r*0.45, Math.sin(a)*r*0.45, r*0.18, 0, Math.PI*2);
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a)*r*0.36, Math.sin(a)*r*0.36);
+      ctx.lineTo(Math.cos(a)*r*0.8, Math.sin(a)*r*0.8);
+      ctx.stroke();
+      drawBallPanel(Math.cos(a)*r*0.94, Math.sin(a)*r*0.94, r*0.27, a);
     }
-    ctx.fill();
-    ctx.beginPath(); ctx.arc(0,0,r*0.22,0,Math.PI*2); ctx.fill();
+    drawBallPanel(0, 0, r*0.39, -Math.PI/2);
     ctx.restore();
 
     G.trail.forEach((t,i)=>{
@@ -688,37 +742,14 @@
     });
   }
 
-  let AC = null, lastBeat = 0, muted = false;
-  function beat(strength){
-    if(muted) return;
-    try{
-      if(!AC) AC = new (window.AudioContext||window.webkitAudioContext)();
-      const t = AC.currentTime;
-      const o = AC.createOscillator(), g = AC.createGain();
-      o.type = 'sine';
-      o.frequency.setValueAtTime(78, t);
-      o.frequency.exponentialRampToValueAtTime(42, t + 0.16);
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(0.05 + strength*0.12, t + 0.015);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
-      o.connect(g).connect(AC.destination);
-      o.start(t); o.stop(t + 0.24);
-    }catch(e){}
-  }
-
-  function drawThreatMark(){
-    const lv = G.dangerLevel || 0;
-    if(lv < 0.12) return;
-    const r = 26 + lv*16;
-    ctx.save();
-    ctx.globalAlpha = 0.35 + lv*0.55;
-    ctx.strokeStyle = lv > 0.6 ? '#ff3d5a' : '#ffd166';
-    ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(G.landX, BOT.y0 + 26, r, 0, Math.PI*2); ctx.stroke();
-    ctx.globalAlpha = 0.18 + lv*0.3;
-    ctx.fillStyle = lv > 0.6 ? '#ff3d5a' : '#ffd166';
-    ctx.beginPath(); ctx.arc(G.landX, BOT.y0 + 26, r*0.55, 0, Math.PI*2); ctx.fill();
-    ctx.restore();
+  function drawBallPanel(x, y, radius, angle){
+    ctx.beginPath();
+    for(let i=0;i<5;i++){
+      const a = angle + i * Math.PI * 2 / 5;
+      ctx.lineTo(x + Math.cos(a)*radius, y + Math.sin(a)*radius);
+    }
+    ctx.closePath();
+    ctx.fill();
   }
 
   function drawAim(){
@@ -726,15 +757,6 @@
     const len = Math.hypot(aim.dx, aim.dy);
     if(len < 14) return;
     const power = Math.min(len,200)/200;
-    const spread = TOP.w/2 - 22;
-    const targetX = TOP.cx + Math.max(-1, Math.min(1, (aim.dx/200)*1.6)) * spread;
-    ctx.save();
-    ctx.fillStyle = 'rgba(94,224,122,.45)';
-    ctx.beginPath(); ctx.arc(targetX, TOP.y0+56, 14, 0, Math.PI*2); ctx.fill();
-    ctx.strokeStyle = 'rgba(94,224,122,.9)'; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.arc(targetX, TOP.y0+56, 19, 0, Math.PI*2); ctx.stroke();
-    ctx.restore();
-
     ctx.save();
     ctx.translate(aim.x, aim.y);
     ctx.strokeStyle = 'rgba(94,224,122,'+(0.32+power*0.55)+')';
@@ -754,12 +776,26 @@
     ctx.globalAlpha = 1;
   }
 
+  function drawFireball(){
+    const fire = G.fireball;
+    if(!fire) return;
+    const progress = Math.min(fire.t / 0.68, 1);
+    const y = MY_FOOT - 340 * (1 - progress ** 2);
+    ctx.save();
+    ctx.fillStyle = 'rgba(255,91,31,.45)';
+    ctx.beginPath(); ctx.ellipse(fire.x, MY_FOOT, 33, 10, 0, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#ff6b35';
+    ctx.beginPath(); ctx.ellipse(fire.x, y - 12, 16, 33, 0, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#ffe090';
+    ctx.beginPath(); ctx.arc(fire.x, y, 11, 0, Math.PI*2); ctx.fill();
+    ctx.restore();
+  }
+
   // ---------- 루프 ----------
   function loop(now){
     if(!G.running) return;
-    let dt = Math.min((now - G.lastT)/1000, 0.05);
+    const dt = Math.min((now - G.lastT)/1000, 0.05);
     G.lastT = now;
-    if(G.slowmo > 0){ dt *= 0.34; G.slowmo -= 0.016; }
 
     if(!G.sudden){
       if(G.time > 0){
@@ -782,7 +818,8 @@
 
     // 내 캐릭터: 목표를 향해 제한 속도로 이동
     {
-      const spd = (G.phase === 'flyingDown' ? 560 : 900) * dt;
+      const speed = G.phase === 'flyingDown' ? 560 : 900;
+      const spd = speed * (G.fireSlow > 0 ? 0.35 : 1) * dt;
       const d = G.me.tx - G.me.x;
       if(Math.abs(d) <= spd) G.me.x = G.me.tx;
       else G.me.x += Math.sign(d) * spd;
@@ -796,14 +833,30 @@
     const olim = TOP.w/2 - 30;
     if(o.x < TOP.cx - olim){ o.x = TOP.cx - olim; o.dir = 1; }
     if(o.x > TOP.cx + olim){ o.x = TOP.cx + olim; o.dir = -1; }
+    G.blocker.x = TOP.cx - (o.x - TOP.cx) * 0.9;
 
     if(G.phase === 'theirTurn'){
       G.aiDelay -= dt;
       if(G.aiDelay <= 0) aiShoot();
     }
 
+    G.fireSlow = Math.max(0, G.fireSlow - dt);
+    if(G.fireball){
+      const fire = G.fireball;
+      fire.t += dt;
+      if(fire.t >= 0.68){
+        burst(fire.x, MY_FOOT, '#ff793f', 28);
+        if(Math.abs(fire.x - G.me.x) < 43){
+          G.fireSlow = 0.55;
+          showToast('불덩이 적중! 이동 저하','lose');
+        }
+        G.fireball = null;
+      }
+    }
+
     const b = G.ball;
     if(b.live){
+      const prevY = b.y;
       b.t += dt;
       const p = Math.min(b.t/b.dur, 1);
       const curve = (b.curveAmp || 0) * Math.sin(p*Math.PI);
@@ -813,38 +866,28 @@
       G.trail.push({x:b.x, y:b.y, p});
       if(G.trail.length > 16) G.trail.shift();
 
-      // 수비 중 긴장감: 착지 지점이 내 몸에서 얼마나 떨어졌는지로 위험도가 결정된다
-      if(G.phase === 'flyingDown'){
-        const gap = Math.abs(b.tx - G.me.x);      // 착지 지점과 내 위치 차이
-        const threat = Math.max(0, 1 - gap / 150); // 가까울수록 1에 가깝다
-        const prog = Math.max(0, (p - 0.35) / 0.65); // 날아오는 진행도
-        G.dangerLevel = threat * (0.35 + prog * 0.65);
-
-        const on = G.dangerLevel > 0.42;
-        $('danger').classList.toggle('on', on);
-        $('dangertxt').classList.toggle('on', G.dangerLevel > 0.56);
-
-        // 아슬아슬 구간: 후반 + 위협적 -> 확실한 슬로우 + 화면 확대
-        if(G.dangerLevel > 0.5){
-          const now2 = performance.now();
-          const interval = 560 - G.dangerLevel*300;
-          if(now2 - lastBeat > interval){ lastBeat = now2; beat(G.dangerLevel); }
-        }
-        if(p > 0.55 && gap < 120){
-          G.slowmo = 0.55;
-          G.zoom = 1 + 0.09 * Math.min(1, (p-0.55)/0.3);
-        } else {
-          G.zoom += (1 - G.zoom) * 0.2;
-        }
-      }
-
-      if(p >= 1){
-        $('danger').classList.remove('on');
-        $('dangertxt').classList.remove('on');
-        G.dangerLevel = 0;
+      const keeperHalf = DIFF[diff].blockW/2 * (b.special === 'power' ? 0.45 : 1);
+      if(G.phase === 'flyingUp' && G.myScore >= BLOCKER_GOALS && b.special !== 'power' &&
+         prevY > BLOCKER_FOOT - 24 && b.y <= BLOCKER_FOOT - 24 && Math.abs(b.x - G.blocker.x) < 27){
+        resolveUp(G.blocker);
+      } else if(G.phase === 'flyingUp' && prevY > OPP_FOOT - 28 && b.y <= OPP_FOOT - 28 &&
+                Math.abs(b.x - o.x) < keeperHalf){
+        resolveUp(o);
+      } else if(G.phase === 'flyingDown' && prevY < MY_FOOT - 36 && b.y >= MY_FOOT - 36 &&
+                Math.abs(b.x - G.me.x) < G.me.w/2 + 14){
+        resolveDown(true);
+      } else if(p >= 1){
         if(G.phase === 'flyingUp') resolveUp();
         else if(G.phase === 'flyingDown') resolveDown();
       }
+    }
+    if(G.rebound){
+      const r = G.rebound;
+      r.t += dt;
+      const distance = 1 - (1 - Math.min(r.t / 0.48, 1)) ** 2;
+      b.x = r.x + r.side * 76 * distance;
+      b.y = r.y + r.direction * 116 * distance;
+      b.spin += r.side * dt * 16;
     }
 
     G.particles.forEach(p=>{ p.x+=p.vx; p.y+=p.vy; p.vy+=0.22; p.life-=0.024; });
@@ -852,27 +895,29 @@
 
     // 그리기
     ctx.save();
-    if(G.zoom > 1.001){
-      const z = G.zoom;
-      ctx.translate(W/2, H*0.82);
-      ctx.scale(z, z);
-      ctx.translate(-W/2, -H*0.82);
-    }
     if(G.shake > 0){
       ctx.translate((Math.random()-0.5)*G.shake, (Math.random()-0.5)*G.shake);
       G.shake *= 0.86; if(G.shake < 0.4) G.shake = 0;
     }
     drawField();
     drawGoal(TOP, true);
+    if(G.phase === 'mine' || (G.phase === 'flyingUp' && G.ball.live)) drawGoldZone();
     drawGoal(BOT, false);
 
     // 상대 캐릭터 (위, 아래를 봄)
-    drawSprite(sprites[oppPlayer().img], G.opp.x, OPP_FOOT, OPP_H, true);
+    drawSprite(oppPlayer().img, G.opp.x, OPP_FOOT, OPP_H, true, G.opp);
+    if(G.myScore >= BLOCKER_GOALS){
+      const x = G.blocker.x;
+      ctx.fillStyle = '#ffd166';
+      ctx.beginPath(); ctx.ellipse(x, BLOCKER_FOOT + 3, 23, 6, 0, 0, Math.PI*2); ctx.fill();
+      const blockerPlayer = PLAYERS.find(player => player !== oppPlayer() && player !== PLAYERS[chosen]);
+      drawSprite(blockerPlayer.img, x, BLOCKER_FOOT, 96, false, G.blocker);
+    }
 
     // 내 캐릭터
-    drawSprite(sprites[PLAYERS[chosen].img], G.me.x, MY_FOOT, MY_H, false);
+    drawSprite(PLAYERS[chosen].img, G.me.x, MY_FOOT, MY_H, false, G.me);
 
-    if(G.phase === 'flyingDown' && G.ball.live) drawThreatMark();
+    drawFireball();
     drawBall();
     if(G.phase === 'mine') drawAim();
     drawParticles();
@@ -909,7 +954,11 @@
     $('ovMsg').textContent =
       '1. 내 공일 때 화면을 위로 튕기면 슛. 좌우로 튕기면 방향이 바뀝니다.\n' +
       '2. 화면을 좌우로 끌면 내 선수가 따라 움직입니다. 상대 슛을 몸으로 막으세요.\n' +
-      '3. 60초 안에 먼저 5골이면 승리. 동점이면 서든데스 20초.';
+      '3. 황금 구역에 골을 넣으면 특수슛 게이지가 가득 찹니다. 구역은 공격할 때마다 좌우로 바뀝니다.\n' +
+      '4. 공격권이 바뀔 때마다 공 크기는 무작위입니다. 공이 골대에 닿으면 튕겨 나옵니다.\n' +
+      '5. 3골부터 추가 수비수가 나옵니다. 파워슛은 추가 수비수를 뚫습니다.\n' +
+      '6. 4골부터 상대 공격 때 불덩이가 떨어집니다. 붉은 바닥 표시를 피해 이동하세요.\n' +
+      '7. 60초 안에 먼저 5골이면 승리. 동점이면 서든데스 20초.';
     $('over').classList.remove('hide');
   });
 
