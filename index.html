@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>헤드슛 — 내가 고른 선수로 골 넣기</title>
+<meta name="theme-color" content="#0d1b12">
+<style>
+  :root{
+    --bg:#0b1410; --panel:#132018; --ink:#f2f6f3; --dim:#8fa398;
+    --accent:#5ee07a; --danger:#ff5d6c; --line:#22322a; --grass:#1d6b3a;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+    overscroll-behavior:none;user-select:none}
+  #app{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+  .stage{position:relative;width:100%;height:100%;max-width:520px;max-height:920px;
+    background:#0e1a13;overflow:hidden}
+  canvas{display:block;width:100%;height:100%;touch-action:none}
+
+  .screen{position:absolute;inset:0;display:flex;flex-direction:column;padding:22px 18px;
+    overflow-y:auto;z-index:10;background:linear-gradient(180deg,#0e1a13,#0b1410)}
+  .screen.hide{display:none}
+  h1{margin:0 0 6px;font-size:23px;letter-spacing:-.02em}
+  .sub{margin:0 0 18px;color:var(--dim);font-size:13px;line-height:1.65}
+  .label{font-size:12px;color:var(--dim);letter-spacing:.04em;margin:14px 0 8px}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .pcard{position:relative;border:2px solid var(--line);border-radius:16px;background:#111c15;
+    padding:8px 6px 6px;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;
+    transition:border-color .15s,transform .08s}
+  .pcard:active{transform:scale(.96)}
+  .pcard.on{border-color:var(--accent);background:#16241b}
+  .pcard svg{width:100%;height:auto;display:block;border-radius:10px}
+  .pname{font-size:10.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  .pcard.on .pname{color:var(--ink)}
+  input[type=text]{width:100%;font:inherit;font-size:15px;padding:12px 14px;border-radius:12px;
+    border:1px solid var(--line);background:#111c15;color:var(--ink);outline:none}
+  input[type=text]:focus{border-color:var(--accent)}
+  button{font:inherit;font-weight:800;border:0;border-radius:14px;padding:16px 20px;width:100%;
+    background:var(--accent);color:#0c2416;cursor:pointer;transition:transform .08s,filter .15s}
+  button:active{transform:scale(.975);filter:brightness(.95)}
+  button.ghost{background:transparent;color:var(--dim);border:1px solid var(--line);margin-top:9px;font-weight:600}
+  .hide{display:none !important}
+  .spacer{flex:1;min-height:14px}
+
+  .hud{position:absolute;left:0;right:0;top:0;padding:12px 14px 0;z-index:6;pointer-events:none;
+    display:flex;align-items:center;gap:10px;font-size:12px;color:var(--dim)}
+  .hud b{color:var(--ink);font-size:16px;font-variant-numeric:tabular-nums}
+  .hud .mid{margin:0 auto;text-align:center}
+  .hud .right{margin-left:auto;text-align:right}
+  .timer{font-weight:800;font-size:17px;color:var(--ink);font-variant-numeric:tabular-nums}
+  .timer.warn{color:var(--danger)}
+  .toast{position:absolute;left:0;right:0;top:44%;text-align:center;z-index:8;pointer-events:none;
+    font-size:34px;font-weight:900;letter-spacing:-.03em;opacity:0;transform:scale(.8);
+    transition:opacity .18s,transform .18s}
+  .toast.on{opacity:1;transform:scale(1)}
+  .toast.goal{color:var(--accent);text-shadow:0 0 26px rgba(94,224,122,.55)}
+  .toast.save{color:var(--danger)}
+  .toast.out{color:#e2c15c}
+  .hint{position:absolute;left:0;right:0;bottom:16px;text-align:center;color:var(--dim);
+    font-size:12px;z-index:6;pointer-events:none}
+  .big{font-size:44px;font-weight:900;letter-spacing:-.03em;margin:6px 0}
+  .center{text-align:center}
+  .statrow{display:flex;justify-content:center;gap:22px;margin:12px 0 18px}
+  .statrow div{text-align:center}
+  .statrow span{display:block;font-size:11px;color:var(--dim);margin-bottom:3px}
+  .statrow strong{font-size:20px;font-variant-numeric:tabular-nums}
+  .lvbadge{display:inline-block;margin:4px 0 12px;padding:5px 14px;border-radius:99px;
+    font-size:12px;font-weight:800;background:#1c2b21;color:var(--accent)}
+</style>
+</head>
+<body>
+<div id="app"><div class="stage" id="stage">
+
+  <div class="screen" id="pick">
+    <h1>헤드슛</h1>
+    <p class="sub">좋아하는 선수를 고르고, 위로 튕겨서 골을 넣으세요. 수비수가 늘어날수록 각이 좁아집니다.</p>
+    <div class="label">선수 고르기</div>
+    <div class="grid" id="grid"></div>
+    <div class="label">등번호 이름</div>
+    <input type="text" id="nick" maxlength="8" placeholder="예: 10번" value="">
+    <div class="spacer"></div>
+    <button id="startBtn">킥오프</button>
+    <button class="ghost" id="howBtn">어떻게 하는 거예요?</button>
+  </div>
+
+  <canvas id="cv"></canvas>
+
+  <div class="hud hide" id="hud">
+    <div>골<b id="hGoal">0</b></div>
+    <div class="mid">레벨 <b id="hLevel">1</b></div>
+    <div class="right"><div class="timer" id="hTime">30</div></div>
+  </div>
+  <div class="toast" id="toast"></div>
+  <div class="hint hide" id="hint">화면을 위로 튕겨 슛</div>
+
+  <div class="screen hide" id="over">
+    <h1 id="ovTitle" class="center">레벨 클리어</h1>
+    <div class="center"><span class="lvbadge" id="ovBadge">레벨 1</span></div>
+    <div class="statrow">
+      <div><span>골</span><strong id="ovGoal">0</strong></div>
+      <div><span>시도</span><strong id="ovShot">0</strong></div>
+      <div><span>성공률</span><strong id="ovRate">0%</strong></div>
+    </div>
+    <p class="sub center" id="ovMsg"></p>
+    <div class="spacer"></div>
+    <button id="nextBtn">다음 레벨</button>
+    <button class="ghost" id="retryBtn">다시 하기</button>
+  </div>
+
+</div></div>
+
+<script>
+(function(){
+  "use strict";
+
+  // ---------- 선수 카드 (직접 그린 캐릭터) ----------
+  function headSVG(skin, hair, kit, hairStyle, num){
+    const hairShapes = {
+      short: '<path d="M22 34c0-13 8-21 18-21s18 8 18 21c0 2-1 3-2 3 0-8-6-14-16-14s-16 6-16 14c-1 0-2-1-2-3z"/>',
+      buzz: '<path d="M24 33c0-12 7-19 16-19s16 7 16 19c0 1-1 2-1 2-1-9-7-14-15-14s-14 5-15 14c0 0-1-1-1-2z"/>',
+      curly: '<circle cx="30" cy="28" r="9"/><circle cx="40" cy="22" r="10"/><circle cx="50" cy="28" r="9"/>',
+      long: '<path d="M20 36c0-15 9-23 20-23s20 8 20 23c0 6-1 10-2 12 1-9-1-19-4-19-2 0-3 4-3 9h-22c0-5-1-9-3-9-3 0-5 10-4 19-1-2-2-6-2-12z"/>',
+      mohawk: '<path d="M36 12c4 0 6 5 7 11 1 5 1 8 1 10h-16c0-2 0-5 1-10 1-6 3-11 7-11z"/>',
+      afro: '<circle cx="40" cy="26" r="15"/><circle cx="26" cy="34" r="9"/><circle cx="54" cy="34" r="9"/>'
+    };
+    const hairColor = {short:'#2b1d14', buzz:'#1a1410', curly:'#3a2416', long:'#4a2c18', mohawk:'#161310', afro:'#231710'}[hairStyle] || '#2b1d14';
+    const hasLong = hairStyle === 'long';
+    return '<svg viewBox="0 0 80 96" xmlns="http://www.w3.org/2000/svg">'+
+      '<rect width="80" height="96" rx="12" fill="#0f1a14"/>'+
+      (hasLong?'<ellipse cx="40" cy="46" rx="26" ry="28" fill="'+hairColor+'"/>':'')+
+      '<path d="M40 88c-13 0-23-7-23-13 0-6 9-10 23-10s23 4 23 10c0 6-10 13-23 13z" fill="'+kit+'"/>'+
+      '<path d="M40 62c8 0 13 4 13 9 0 3-6 6-13 6s-13-3-13-6c0-5 5-9 13-9z" fill="'+skin+'"/>'+
+      '<ellipse cx="40" cy="40" rx="17" ry="19" fill="'+skin+'"/>'+
+      '<g fill="'+hairColor+'">'+hairShapes[hairStyle]+'</g>'+
+      '<circle cx="33" cy="40" r="2.1" fill="#1b1b1b"/><circle cx="47" cy="40" r="2.1" fill="#1b1b1b"/>'+
+      '<path d="M34 49c2 2 4 3 6 3s4-1 6-3" stroke="#8a5a48" stroke-width="1.6" fill="none" stroke-linecap="round"/>'+
+      '<text x="40" y="84" text-anchor="middle" font-size="13" font-weight="800" fill="#ffffff" opacity=".92">'+num+'</text>'+
+      '</svg>';
+  }
+
+  const PLAYERS = [
+    {name:'번개', skin:'#f0c39b', kit:'#1e5fd0', hair:'short', num:7},
+    {name:'폭풍', skin:'#e0b08a', kit:'#c62828', hair:'buzz', num:10},
+    {name:'골잡이', skin:'#c98d63', kit:'#1a1a1a', hair:'curly', num:9},
+    {name:'질주', skin:'#f4cba7', kit:'#2e7d32', hair:'long', num:11},
+    {name:'번개발', skin:'#a86f43', kit:'#ff8f00', hair:'mohawk', num:4},
+    {name:'에이스', skin:'#8a5636', kit:'#6a1b9a', hair:'afro', num:1}
+  ];
+
+  let chosen = 0;
+  const grid = document.getElementById('grid');
+  PLAYERS.forEach((p, i)=>{
+    const el = document.createElement('div');
+    el.className = 'pcard' + (i===0?' on':'');
+    el.innerHTML = headSVG(p.skin, p.hair, p.kit, p.hair, p.num) + '<div class="pname">'+p.name+'</div>';
+    el.addEventListener('click', ()=>{
+      chosen = i;
+      [...grid.children].forEach((c,j)=>c.classList.toggle('on', j===i));
+    });
+    grid.appendChild(el);
+  });
+
+  // ---------- 화면 전환 ----------
+  const $ = id => document.getElementById(id);
+  const pickS = $('pick'), overS = $('over'), hud = $('hud'), hint = $('hint'), toastEl = $('toast');
+
+  // ---------- 게임 상태 ----------
+  const cv = $('cv'), ctx = cv.getContext('2d');
+  const W = 520, H = 920;
+  let scale = 1, offX = 0, offY = 0;
+
+  function resize(){
+    const r = $('stage').getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cv.width = Math.round(r.width * dpr);
+    cv.height = Math.round(r.height * dpr);
+    cv.style.width = r.width + 'px';
+    cv.style.height = r.height + 'px';
+    scale = Math.min(r.width / W, r.height / H);
+    offX = (r.width - W * scale) / 2;
+    offY = (r.height - H * scale) / 2;
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+  }
+  window.addEventListener('resize', resize);
+
+  const G = {
+    running:false, level:1, goals:0, shots:0, time:30,
+    need:3, ball:null, keeper:{x:W/2, dir:1, speed:2.6, w:96},
+    defenders:[], trail:[], particles:[], lastT:0, shake:0, aim:null, frozen:false
+  };
+
+  function resetBall(){
+    G.ball = {x:W/2, y:H-215, z:0, sx:W/2, sy:H-215, vx:0, vy:0, vz:0, spin:0, live:false};
+    G.aim = null;
+  }
+
+  function startLevel(lv){
+    G.level = lv;
+    G.goals = 0; G.shots = 0;
+    G.time = 30;
+    G.need = Math.min(2 + lv, 6);
+    G.keeper.speed = 2.2 + lv * 0.55;
+    G.keeper.w = Math.max(60, 100 - lv * 5);
+    G.defenders = [];
+    const nd = Math.max(0, Math.min(lv - 1, 2));
+    for(let i=0;i<nd;i++){
+      G.defenders.push({
+        x: W/2 + (i%2===0? -1:1) * (70 + i*40),
+        z: 0.45 + i*0.18,
+        dir: i%2===0?1:-1,
+        speed: 0.9 + lv*0.25,
+        w: 54
+      });
+    }
+    G.particles = []; G.trail = [];
+    resetBall();
+    G.running = true; G.frozen = false;
+    pickS.classList.add('hide'); overS.classList.add('hide');
+    hud.classList.remove('hide'); hint.classList.remove('hide');
+    setTimeout(()=>hint.classList.add('hide'), 2600);
+    updateHUD();
+    G.lastT = performance.now();
+    requestAnimationFrame(loop);
+  }
+
+  function updateHUD(){
+    $('hGoal').textContent = G.goals;
+    $('hLevel').textContent = G.level;
+    $('hTime').textContent = Math.ceil(G.time);
+    $('hTime').classList.toggle('warn', G.time <= 8);
+  }
+
+  // ---------- 좌표 변환 ----------
+  function toGame(clientX, clientY){
+    const r = cv.getBoundingClientRect();
+    return {
+      x: (clientX - r.left - offX) / scale,
+      y: (clientY - r.top - offY) / scale
+    };
+  }
+
+  // ---------- 입력 ----------
+  let pointerDown = null;
+  function onDown(e){
+    if(!G.running || G.frozen || G.ball.live) return;
+    const p = toGame(e.clientX, e.clientY);
+    pointerDown = {x:p.x, y:p.y, cx:p.x, cy:p.y};
+    G.aim = {x:p.x, y:p.y, dx:0, dy:0};
+  }
+  function onMove(e){
+    if(!pointerDown) return;
+    const p = toGame(e.clientX, e.clientY);
+    pointerDown.cx = p.x; pointerDown.cy = p.y;
+    const dx = p.x - pointerDown.x, dy = p.y - pointerDown.y;
+    const len = Math.min(Math.hypot(dx,dy), 190);
+    const ang = Math.atan2(dy,dx);
+    G.aim = {x:pointerDown.x, y:pointerDown.y, dx:Math.cos(ang)*len, dy:Math.sin(ang)*len};
+  }
+  function onUp(){
+    if(!pointerDown || !G.aim) { pointerDown=null; return; }
+    const dx = G.aim.dx, dy = G.aim.dy;
+    pointerDown = null; G.aim = null;
+    if(dy > -20) return;              // 위로 튕겨야 슛
+    const power = Math.min(Math.hypot(dx,dy), 190) / 190;
+    if(power < 0.22) return;
+    shoot(dx/190, dy/190, power);
+  }
+  cv.addEventListener('pointerdown', onDown);
+  cv.addEventListener('pointermove', onMove);
+  cv.addEventListener('pointerup', onUp);
+  cv.addEventListener('pointercancel', ()=>{pointerDown=null;G.aim=null;});
+
+  function shoot(nx, ny, power){
+    const b = G.ball;
+    b.live = true;
+    G.shots++;
+    b.t = 0;
+    b.dur = 0.62 + (1 - power) * 0.28;
+    b.sx = b.x; b.sy = b.y;
+    // 좌우 조준: 튕긴 방향 비율만큼 골라인에서 벌어짐
+    b.tx = W/2 + nx * 210 * (0.55 + power * 0.55);
+    b.ty = 232;
+    b.arc = 130 + power * 90;
+    b.spin = -nx * 3.2;
+    G.trail = [];
+  }
+
+  // ---------- 판정 ----------
+  function goalLineX(z){  // z 깊이에서 골대 폭 (원근)
+    const nearW = 300, farW = 220;
+    return {w: nearW + (farW-nearW)*z, cx: W/2};
+  }
+
+  function resolveShot(){
+    const b = G.ball;
+    const gl = goalLineX(1);
+    const halfGoal = gl.w/2;
+    const inGoal = Math.abs(b.tx - gl.cx) < halfGoal - 14 && b.ty > 150 && b.ty < 280;
+    const kx = G.keeper.x, kw = G.keeper.w;
+    const saved = Math.abs(b.tx - kx) < kw/2 && inGoal;
+
+    if(!inGoal){
+      showToast('빗나감', 'out');
+    } else if(saved){
+      showToast('막혔다', 'save');
+      burst(b.tx, b.ty, '#ff5d6c', 16);
+      G.shake = 8;
+    } else {
+      G.goals++;
+      showToast('골!', 'goal');
+      burst(b.tx, b.ty, '#5ee07a', 26);
+      G.shake = 5;
+    }
+    updateHUD();
+    b.live = false;
+    setTimeout(()=>{
+      if(!G.running) return;
+      if(G.goals >= G.need){ finishLevel(true); return; }
+      resetBall();
+    }, 620);
+  }
+
+  function showToast(text, cls){
+    toastEl.textContent = text;
+    toastEl.className = 'toast on ' + cls;
+    setTimeout(()=>{ toastEl.className = 'toast ' + cls; }, 620);
+  }
+
+  function burst(x, y, color, n){
+    for(let i=0;i<n;i++){
+      const a = Math.random()*Math.PI*2, s = 1.5 + Math.random()*4;
+      G.particles.push({x, y, vx:Math.cos(a)*s, vy:Math.sin(a)*s - 1.2,
+        life:1, color, r: 2 + Math.random()*3});
+    }
+  }
+
+  function finishLevel(win){
+    G.running = false;
+    G.frozen = true;
+    hud.classList.add('hide'); hint.classList.add('hide');
+    const rate = G.shots ? Math.round(G.goals / G.shots * 100) : 0;
+    $('ovTitle').textContent = win ? '레벨 클리어' : '시간 종료';
+    $('ovBadge').textContent = '레벨 ' + G.level;
+    $('ovGoal').textContent = G.goals;
+    $('ovShot').textContent = G.shots;
+    $('ovRate').textContent = rate + '%';
+    $('ovMsg').textContent = win
+      ? (G.level >= 5 ? '다섯 레벨을 다 넘었습니다. 이 정도면 골잡이.' : '수비가 더 붙습니다. 각을 잘 보세요.')
+      : '필요한 골은 ' + G.need + '개였어요. 다시 해 보면 됩니다.';
+    $('nextBtn').textContent = win ? (G.level >= 5 ? '처음부터' : '다음 레벨') : '다시 하기';
+    overS.classList.remove('hide');
+    G.lastWin = win;
+  }
+
+  // ---------- 렌더 ----------
+  function drawField(){
+    // 잔디
+    const g = ctx.createLinearGradient(0,0,0,H);
+    g.addColorStop(0,'#0f2a1b'); g.addColorStop(1,'#1d6b3a');
+    ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+
+    // 원근 잔디 줄무늬
+    ctx.save();
+    for(let i=0;i<12;i++){
+      const t = i/12;
+      const y0 = 120 + t*t*(H-120);
+      ctx.fillStyle = i%2? 'rgba(255,255,255,.035)':'rgba(0,0,0,.05)';
+      ctx.fillRect(0, y0, W, (H-120)/12 * (0.4 + t));
+    }
+    ctx.restore();
+
+    // 골대
+    const gl = goalLineX(1);
+    const gx = gl.cx - gl.w/2, gy = 150, gh = 130;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,255,255,.92)'; ctx.lineWidth = 6; ctx.lineJoin='round';
+    ctx.strokeRect(gx, gy, gl.w, gh);
+    // 그물
+    ctx.strokeStyle = 'rgba(255,255,255,.16)'; ctx.lineWidth = 1;
+    for(let i=1;i<10;i++){ const x = gx + gl.w/10*i; ctx.beginPath(); ctx.moveTo(x,gy); ctx.lineTo(x,gy+gh); ctx.stroke(); }
+    for(let i=1;i<7;i++){ const y = gy + gh/7*i; ctx.beginPath(); ctx.moveTo(gx,y); ctx.lineTo(gx+gl.w,y); ctx.stroke(); }
+    ctx.restore();
+
+    // 페널티 박스
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,255,255,.4)'; ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(W/2-230, H-40); ctx.lineTo(W/2-150, 400);
+    ctx.moveTo(W/2+230, H-40); ctx.lineTo(W/2+150, 400);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawKeeper(){
+    const k = G.keeper, gl = goalLineX(1);
+    const x = k.x, y = 150 + 130 - 6;
+    ctx.save();
+    // 그림자
+    ctx.fillStyle = 'rgba(0,0,0,.28)';
+    ctx.beginPath(); ctx.ellipse(x, y+8, k.w*0.34, 9, 0, 0, Math.PI*2); ctx.fill();
+    // 몸
+    ctx.fillStyle = '#f0c419';
+    ctx.beginPath(); ctx.roundRect(x-16, y-58, 32, 58, 9); ctx.fill();
+    // 팔
+    ctx.fillStyle = '#f0c419';
+    ctx.beginPath(); ctx.roundRect(x-34, y-52, 20, 12, 6); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(x+14, y-52, 20, 12, 6); ctx.fill();
+    // 장갑
+    ctx.fillStyle = '#e8e8e8';
+    ctx.beginPath(); ctx.arc(x-36, y-46, 7, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(x+36, y-46, 7, 0, Math.PI*2); ctx.fill();
+    // 머리
+    ctx.fillStyle = '#e0b08a';
+    ctx.beginPath(); ctx.arc(x, y-70, 13, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#2b1d14';
+    ctx.beginPath(); ctx.arc(x, y-76, 13, Math.PI, 0); ctx.fill();
+    ctx.restore();
+  }
+
+  function drawDefender(d){
+    const y = 400 + d.z * 260;
+    const s = 0.55 + d.z * 0.35;
+    ctx.save();
+    ctx.translate(d.x, y); ctx.scale(s, s);
+    ctx.fillStyle = 'rgba(0,0,0,.25)';
+    ctx.beginPath(); ctx.ellipse(0, 34, 22, 7, 0, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#c62828';
+    ctx.beginPath(); ctx.roundRect(-13, -26, 26, 46, 7); ctx.fill();
+    ctx.fillStyle = '#e0b08a';
+    ctx.beginPath(); ctx.arc(0, -38, 11, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#1a1410';
+    ctx.beginPath(); ctx.arc(0, -42, 11, Math.PI, 0); ctx.fill();
+    ctx.restore();
+  }
+
+  // ---------- 선수 얼굴(공 대신) ----------
+  function drawFace(x, y, r, spin, pl){
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(spin * 0.35);
+    const skin = pl.skin, hair = '#2b1d14';
+
+    // 얼굴
+    ctx.fillStyle = skin;
+    ctx.beginPath(); ctx.ellipse(0, 0, r*0.92, r, 0, 0, Math.PI*2); ctx.fill();
+
+    // 귀
+    ctx.beginPath(); ctx.arc(-r*0.9, 0, r*0.19, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(r*0.9, 0, r*0.19, 0, Math.PI*2); ctx.fill();
+
+    // 머리카락
+    ctx.fillStyle = hair;
+    ctx.beginPath(); ctx.ellipse(0, -r*0.62, r*0.95, r*0.55, 0, Math.PI, 0); ctx.fill();
+    if(pl.hair === 'long'){
+      ctx.beginPath(); ctx.ellipse(-r*0.85, r*0.05, r*0.3, r*0.75, 0, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(r*0.85, r*0.05, r*0.3, r*0.75, 0, 0, Math.PI*2); ctx.fill();
+    } else if(pl.hair === 'mohawk'){
+      ctx.beginPath(); ctx.ellipse(0, -r*0.95, r*0.22, r*0.4, 0, 0, Math.PI*2); ctx.fill();
+    } else if(pl.hair === 'afro'){
+      ctx.beginPath(); ctx.arc(0, -r*0.55, r*0.85, 0, Math.PI*2); ctx.fill();
+    } else if(pl.hair === 'curly'){
+      for(let i=0;i<5;i++){
+        const a = -Math.PI*0.15 - i*Math.PI*0.18;
+        ctx.beginPath(); ctx.arc(Math.cos(a)*r*0.7, Math.sin(a)*r*0.7, r*0.28, 0, Math.PI*2); ctx.fill();
+      }
+    }
+
+    // 눈
+    ctx.fillStyle = '#1b1b1b';
+    ctx.beginPath(); ctx.arc(-r*0.33, r*0.02, r*0.11, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(r*0.33, r*0.02, r*0.11, 0, Math.PI*2); ctx.fill();
+    // 눈 반짝
+    ctx.fillStyle = 'rgba(255,255,255,.85)';
+    ctx.beginPath(); ctx.arc(-r*0.29, -r*0.03, r*0.04, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(r*0.37, -r*0.03, r*0.04, 0, Math.PI*2); ctx.fill();
+
+    // 눈썹 (결의)
+    ctx.strokeStyle = hair; ctx.lineWidth = Math.max(2, r*0.09); ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-r*0.5, -r*0.22); ctx.lineTo(-r*0.18, -r*0.16); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(r*0.5, -r*0.22); ctx.lineTo(r*0.18, -r*0.16); ctx.stroke();
+
+    // 입
+    ctx.strokeStyle = '#8a5a48'; ctx.lineWidth = Math.max(1.6, r*0.07);
+    ctx.beginPath(); ctx.moveTo(-r*0.2, r*0.5); ctx.quadraticCurveTo(0, r*0.62, r*0.2, r*0.5); ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function drawBall(){
+    const b = G.ball;
+    const s = 1 - b.z * 0.5;
+    const y = b.y;
+    const r = 36 * s;
+    const pl = PLAYERS[chosen];
+
+    ctx.save();
+    // 그림자
+    ctx.fillStyle = 'rgba(0,0,0,.32)';
+    ctx.beginPath(); ctx.ellipse(b.x, b.sy + 18, 26*s*0.9, 8*s, 0, 0, Math.PI*2); ctx.fill();
+    ctx.restore();
+
+    drawFace(b.x, y, r, b.spin, pl);
+
+    // 궤적
+    G.trail.forEach((t,i)=>{
+      const a = (i/G.trail.length) * 0.35;
+      ctx.fillStyle = 'rgba(94,224,122,'+a+')';
+      ctx.beginPath(); ctx.arc(t.x, t.y, 7*(1-t.z*0.5), 0, Math.PI*2); ctx.fill();
+    });
+  }
+
+  // 아래쪽에 서 있는 내 선수 (몸통만. 얼굴은 공이 곧 내 얼굴)
+  function drawMyPlayer(){
+    const b = G.ball;
+    const pl = PLAYERS[chosen];
+    if(b.live) return;
+    const x = b.x, baseY = b.y + 26;
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,.35)';
+    ctx.beginPath(); ctx.ellipse(x, baseY+58, 34, 10, 0, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = pl.kit;
+    ctx.beginPath(); ctx.roundRect(x-23, baseY, 46, 52, 13); ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.font = '800 19px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(String(pl.num), x, baseY+32);
+    ctx.font = '700 11px system-ui, sans-serif';
+    ctx.fillStyle = 'rgba(255,255,255,.75)';
+    ctx.fillText(pl.name, x, baseY+74);
+    ctx.restore();
+  }
+
+  function drawAim(){
+    if(!G.aim) return;
+    const a = G.aim;
+    const len = Math.hypot(a.dx, a.dy);
+    if(len < 12) return;
+    const power = Math.min(len,190)/190;
+    const aimX = W/2 + a.dx/190 * 210 * (0.55 + power*0.55);
+
+    // 골라인 목표 지점 (먼저, 좌표계 그대로)
+    ctx.save();
+    ctx.fillStyle = 'rgba(94,224,122,.55)';
+    ctx.beginPath(); ctx.arc(aimX, 232, 12, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle = 'rgba(94,224,122,.9)'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(aimX, 232, 17, 0, Math.PI*2); ctx.stroke();
+    ctx.restore();
+
+    ctx.save();
+    ctx.translate(a.x, a.y);
+    // 방향 화살표
+    ctx.strokeStyle = 'rgba(94,224,122,'+(0.35+power*0.55)+')';
+    ctx.lineWidth = 8; ctx.lineCap='round';
+    ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(a.dx*0.75, a.dy*0.75); ctx.stroke();
+    // 파워 링
+    ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(0,0,26, -Math.PI/2, -Math.PI/2 + Math.PI*2*power); ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawParticles(){
+    G.particles.forEach(p=>{
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI*2); ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+  }
+
+  // ---------- 루프 ----------
+  function loop(now){
+    if(!G.running && !G.frozen) return;
+    const dt = Math.min((now - G.lastT) / 1000, 0.05);
+    G.lastT = now;
+
+    if(G.running && !G.frozen){
+      // 시간
+      G.time -= dt;
+      if(G.time <= 0){ G.time = 0; updateHUD(); finishLevel(false); }
+      else updateHUD();
+
+      // 키퍼 이동
+      const k = G.keeper;
+      k.x += k.dir * k.speed * dt * 60;
+      const gl = goalLineX(1);
+      if(k.x < gl.cx - gl.w/2 + k.w/2){ k.x = gl.cx - gl.w/2 + k.w/2; k.dir = 1; }
+      if(k.x > gl.cx + gl.w/2 - k.w/2){ k.x = gl.cx + gl.w/2 - k.w/2; k.dir = -1; }
+
+      // 수비수 이동
+      G.defenders.forEach(d=>{
+        d.x += d.dir * d.speed * dt * 60;
+        if(d.x < 90){ d.x = 90; d.dir = 1; }
+        if(d.x > W-90){ d.x = W-90; d.dir = -1; }
+      });
+
+      // 공 (포물선으로 골라인까지)
+      const b = G.ball;
+      if(b.live){
+        b.t += dt;
+        const p = Math.min(b.t / b.dur, 1);
+        b.x = b.sx + (b.tx - b.sx) * p;
+        b.y = b.sy + (b.ty - b.sy) * p - Math.sin(p * Math.PI) * b.arc;
+        b.z = p;
+        b.spin += dt * 7 * (b.tx > b.sx ? 1 : -1);
+        G.trail.push({x:b.x, y:b.y, z:b.z});
+        if(G.trail.length > 16) G.trail.shift();
+
+        // 수비수 저지 (지나가는 순간 x가 겹치면)
+        if(b.z < 0.98){
+          G.defenders.forEach(d=>{
+            const dz = Math.abs(b.z - d.z);
+            if(dz < 0.07 && Math.abs(b.x - d.x) < d.w/2){
+              b.live = false;
+              showToast('막혔다', 'save');
+              burst(b.x, b.y, '#ff5d6c', 14);
+              G.shake = 7;
+              updateHUD();
+              setTimeout(()=>{ if(!G.running) return;
+                if(G.goals >= G.need){ finishLevel(true); return; } resetBall(); }, 620);
+            }
+          });
+        }
+
+        if(b.live && p >= 1) resolveShot();
+      }
+
+      // 파티클
+      G.particles.forEach(p=>{ p.x += p.vx; p.y += p.vy; p.vy += 0.22; p.life -= 0.024; });
+      G.particles = G.particles.filter(p=>p.life > 0);
+    }
+
+    // 그리기
+    ctx.save();
+    if(G.shake > 0){
+      ctx.translate((Math.random()-0.5)*G.shake, (Math.random()-0.5)*G.shake);
+      G.shake *= 0.86;
+      if(G.shake < 0.4) G.shake = 0;
+    }
+    drawField();
+    drawKeeper();
+    G.defenders.slice().sort((a,b)=>b.z-a.z).forEach(drawDefender);
+    drawMyPlayer();
+    drawBall();
+    if(!G.ball.live) drawAim();
+    drawParticles();
+    ctx.restore();
+
+    if(G.running || G.frozen) requestAnimationFrame(loop);
+  }
+
+  // ---------- 버튼 ----------
+  $('startBtn').addEventListener('click', ()=>{
+    const nick = $('nick').value.trim();
+    if(nick){ PLAYERS[chosen].name = nick; }
+    startLevel(1);
+  });
+  let overMode = 'result';   // 'result' | 'howto'
+
+  $('howBtn').addEventListener('click', ()=>{
+    overMode = 'howto';
+    $('ovTitle').textContent = '하는 법';
+    $('ovBadge').textContent = '3줄 요약';
+    $('ovGoal').textContent = '-'; $('ovShot').textContent = '-'; $('ovRate').textContent = '-';
+    $('ovMsg').textContent = '1. 화면을 위로 튕기면 슛. 많이 끌수록 강합니다.\n2. 좌우로 튕기면 각도가 바뀝니다. 초록 점이 날아갈 자리예요.\n3. 골키퍼와 수비수를 피해 골대 안으로 넣으세요.';
+    $('nextBtn').textContent = '알겠어요';
+    $('retryBtn').classList.add('hide');
+    overS.classList.remove('hide');
+  });
+
+  $('nextBtn').addEventListener('click', ()=>{
+    overS.classList.add('hide');
+    if(overMode === 'howto'){
+      overMode = 'result';
+      $('retryBtn').classList.remove('hide');
+      pickS.classList.remove('hide');
+      return;
+    }
+    if(G.lastWin){
+      startLevel(G.level >= 5 ? 1 : G.level + 1);
+    } else {
+      startLevel(G.level);
+    }
+  });
+
+  $('retryBtn').addEventListener('click', ()=>{
+    overS.classList.add('hide');
+    startLevel(G.level);
+  });
+
+  resize();
+})();
+</script>
+</body>
+</html>
