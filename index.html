@@ -628,7 +628,7 @@
   function drawGoal(g, isTop){
     const x = g.cx - g.w/2;
     ctx.save();
-    ctx.strokeStyle = isTop ? 'rgba(255,255,255,.92)' : 'rgba(255,130,130,.95)';
+    ctx.strokeStyle = 'rgba(255,255,255,.92)';
     ctx.lineWidth = 6; ctx.lineJoin = 'round';
     ctx.strokeRect(x, g.y0, g.w, g.y1-g.y0);
     ctx.strokeStyle = 'rgba(255,255,255,.14)'; ctx.lineWidth = 1;
