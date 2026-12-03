@@ -388,9 +388,11 @@
     down = {x:p.x, y:p.y};
     if(G.phase === 'mine') aim = {x:p.x, y:p.y, dx:0, dy:0};
   }
+  let lastPt = null;
   function onMove(e){
     if(!G.running || G.over) return;
     const p = toGame(e.clientX, e.clientY);
+    lastPt = {x:p.x, y:p.y};
     if(G.phase === 'mine' && down){
       const dx = p.x-down.x, dy = p.y-down.y;
       const len = Math.min(Math.hypot(dx,dy), 200);
@@ -402,14 +404,22 @@
       G.me.tx = Math.max(BOT.cx - BOT.w/2 + half, Math.min(BOT.cx + BOT.w/2 - half, p.x));
     }
   }
-  function onUp(){
+  function onUp(e){
     if(!G.running || G.over){ down=null; aim=null; return; }
-    if(G.phase === 'mine' && aim){
-      const dx = aim.dx, dy = aim.dy;
-      const power = Math.min(Math.hypot(dx,dy),200)/200;
+    if(G.phase === 'mine' && down){
+      // 스와이프 도중 move 이벤트가 없었어도, 손을 뗀 좌표로 방향을 계산한다
+      let dx = 0, dy = 0;
+      if(aim){ dx = aim.dx; dy = aim.dy; }
+      if(e && e.clientX != null){
+        const p = toGame(e.clientX, e.clientY);
+        const ex = p.x - down.x, ey = p.y - down.y;
+        if(Math.hypot(ex,ey) > Math.hypot(dx,dy)){ dx = ex; dy = ey; }
+      }
+      const len = Math.min(Math.hypot(dx,dy), 200);
+      const power = Math.max(len/200, 0.3);   // 살짝만 튕겨도 슛은 나간다
       down = null; aim = null;
-      if(dy > -25 || power < 0.18) return;
-      myShoot(dx/200, power);
+      if(dy > -18) return;                    // 위쪽 성분이 있으면 슛
+      myShoot(Math.max(-1, Math.min(1, dx/200)), power);
       return;
     }
     down = null; aim = null;
@@ -812,7 +822,7 @@
 
         const on = G.dangerLevel > 0.42;
         $('danger').classList.toggle('on', on);
-        $('dangertxt').classList.toggle('on', G.dangerLevel > 0.68);
+        $('dangertxt').classList.toggle('on', G.dangerLevel > 0.56);
 
         // 아슬아슬 구간: 후반 + 위협적 -> 확실한 슬로우 + 화면 확대
         if(G.dangerLevel > 0.5){
