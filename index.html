@@ -62,14 +62,34 @@
   .toast.save{color:#e2c15c}
   .toast.info{color:#9fd8ff;font-size:24px}
 
-  .hint{position:absolute;left:0;right:0;bottom:6px;text-align:center;color:var(--dim);
+  .hint{position:absolute;left:0;right:0;bottom:64px;text-align:center;color:var(--dim);
     font-size:12px;z-index:6;pointer-events:none;line-height:1.6}
-  .turnbadge{position:absolute;left:50%;transform:translateX(-50%);bottom:44px;z-index:6;
+  .turnbadge{position:absolute;left:50%;transform:translateX(-50%);top:78px;z-index:6;
     font-size:11.5px;font-weight:700;letter-spacing:.04em;padding:5px 13px;border-radius:99px;
     background:rgba(9,20,14,.8);border:1px solid rgba(255,255,255,.1);color:var(--dim);pointer-events:none}
   .turnbadge.me{color:var(--accent);border-color:rgba(94,224,122,.45)}
   .turnbadge.them{color:var(--danger);border-color:rgba(255,93,108,.45)}
 
+  .specialbar{position:absolute;left:0;right:0;bottom:6px;z-index:7;display:flex;justify-content:center;gap:8px;
+    padding:0 12px;pointer-events:none}
+  .spbtn{pointer-events:auto;border:2px solid rgba(255,255,255,.18);border-radius:14px;
+    background:rgba(9,20,14,.86);color:var(--ink);font:inherit;font-weight:800;font-size:12px;
+    padding:10px 12px;min-width:78px;cursor:pointer;line-height:1.25;text-align:center;
+    transition:transform .08s,border-color .15s,opacity .2s}
+  .spbtn:active{transform:scale(.95)}
+  .spbtn.on{border-color:#ffd166;background:rgba(60,48,10,.92);box-shadow:0 0 0 3px rgba(255,209,102,.18)}
+  .spbtn:disabled{opacity:.32;cursor:default}
+  .spbtn small{display:block;font-size:10px;font-weight:600;color:var(--dim);margin-top:2px}
+  .spbtn.on small{color:#ffd166}
+  .danger{position:absolute;inset:0;z-index:5;pointer-events:none;opacity:0;
+    background:radial-gradient(ellipse at 50% 88%, rgba(255,60,80,.42), rgba(255,60,80,0) 62%);
+    transition:opacity .12s}
+  .danger.on{opacity:1}
+  .gaugewrap{position:absolute;left:18px;right:18px;top:66px;height:6px;border-radius:99px;
+    background:rgba(255,255,255,.13);z-index:6;overflow:hidden;pointer-events:none}
+  .gaugewrap i{display:block;height:100%;width:0%;border-radius:99px;
+    background:linear-gradient(90deg,#5ee07a,#ffd166);transition:width .18s}
+  .gaugewrap.full i{background:linear-gradient(90deg,#ffd166,#ff9f1c);box-shadow:0 0 12px rgba(255,209,102,.75)}
   .big{font-size:44px;font-weight:900;letter-spacing:-.03em;margin:2px 0}
   .center{text-align:center}
   .statrow{display:flex;justify-content:center;gap:26px;margin:14px 0 18px}
@@ -107,6 +127,9 @@
     <div class="sb"><b id="oppScore">0</b><span>상대</span></div>
   </div>
   <div class="turnbadge hide" id="turnBadge">내 공</div>
+  <div class="gaugewrap hide" id="gaugewrap"><i id="gaugefill"></i></div>
+  <div class="danger" id="danger"></div>
+  <div class="specialbar hide" id="specialbar"></div>
   <div class="toast" id="toast"></div>
   <div class="hint hide" id="hint">위로 튕겨 슛</div>
 
@@ -182,13 +205,13 @@
 
   // ---------- 골대 ----------
   const TOP = {cx:W/2, y0:96, y1:206, w:252};
-  const BOT = {cx:W/2, y0:H-196, y1:H-86, w:292};
+  const BOT = {cx:W/2, y0:H-268, y1:H-158, w:292};
 
   // 선수 발 위치 (골대 앞, 경기장 안쪽)
-  const MY_FOOT  = H - 214;        // 내 캐릭터 발
+  const MY_FOOT  = H - 252;        // 내 캐릭터 발
   const OPP_FOOT = TOP.y1 + 104;  // 상대 캐릭터 발
   const MY_H = 150, OPP_H = 132;
-  const BALL_Y = MY_FOOT + 4;     // 내 공 위치(발 앞)
+  const BALL_Y = MY_FOOT + 2;     // 내 공 위치(발 앞)
 
   const G = {
     running:false, over:false, sudden:false, suddenTime:20,
@@ -197,8 +220,19 @@
     ball:{x:W/2, y:BALL_Y, sx:0, sy:0, tx:0, ty:0, arc:0, t:0, dur:1, live:false, spin:0, r:19},
     me:{x:W/2, w:74},
     opp:{x:W/2, dir:1, speed:2.4, w:74},
-    trail:[], particles:[], shake:0, lastT:0, aiDelay:0
+    trail:[], particles:[], shake:0, lastT:0, aiDelay:0,
+    // 특수 슛
+    gauge:0, gaugeMax:100, selected:null, slowmo:0,
+    specials:{power:false, curve:false, freeze:false},
+    keeperFrozen:0, nearMiss:0
   };
+
+  // 해금 순서와 조건(이번 판 골 수)
+  const SPECIALS = [
+    {id:'power',  name:'파워슛', hint:'골키퍼를 밀어냄', unlock:1, icon:'💥'},
+    {id:'curve',  name:'바나나킥', hint:'휘어져 들어감', unlock:2, icon:'🌀'},
+    {id:'freeze', name:'얼음 슛', hint:'골키퍼 정지', unlock:3, icon:'❄️'}
+  ];
 
   const DIFF = [
     {name:'느긋함', oppSpeed:1.3, aiAim:0.42, aiDelay:1.9, blockW:96, target:5},
@@ -214,6 +248,10 @@
     G.me.x = W/2;
     G.opp.x = W/2; G.opp.dir = 1;
     G.opp.speed = DIFF[diff].oppSpeed;
+    G.gauge = 0; G.selected = null; G.slowmo = 0;
+    G.specials = {power:false, curve:false, freeze:false};
+    G.keeperFrozen = 0; G.nearMiss = 0;
+    buildSpecialBar();
     giveBall('me');
     updateScore();
   }
@@ -234,6 +272,58 @@
       setHint('좌우로 끌어서 막으세요');
       G.aiDelay = DIFF[diff].aiDelay * (0.8 + Math.random()*0.5);
     }
+  }
+
+  function buildSpecialBar(){
+    const bar = $('specialbar');
+    bar.innerHTML = '';
+    SPECIALS.forEach(sp=>{
+      const b = document.createElement('button');
+      b.className = 'spbtn';
+      b.dataset.id = sp.id;
+      b.innerHTML = sp.icon + ' ' + sp.name + '<small>골 ' + sp.unlock + '개 해금</small>';
+      b.addEventListener('click', ()=>{
+        if(!G.specials[sp.id]) return;
+        if(G.gauge < 100) { showToast('게이지 부족', 'info'); return; }
+        G.selected = (G.selected === sp.id) ? null : sp.id;
+        refreshSpecialBar();
+      });
+      bar.appendChild(b);
+    });
+    bar.classList.remove('hide');
+    refreshSpecialBar();
+    refreshGauge();
+  }
+
+  function refreshGauge(){
+    const w = $('gaugewrap');
+    $('gaugefill').style.width = Math.min(100, G.gauge) + '%';
+    w.classList.toggle('full', G.gauge >= 100);
+  }
+
+  function refreshSpecialBar(){
+    [...$('specialbar').children].forEach(b=>{
+      const sp = SPECIALS.find(x=>x.id === b.dataset.id);
+      const unlocked = G.specials[sp.id];
+      const ready = unlocked && G.gauge >= 100;
+      b.disabled = !ready;
+      b.classList.toggle('on', G.selected === sp.id);
+      b.innerHTML = sp.icon + ' ' + sp.name + '<small>' +
+        (!unlocked ? ('골 ' + sp.unlock + '개 해금') : (ready ? sp.hint : '게이지 ' + Math.floor(G.gauge) + '%')) +
+        '</small>';
+    });
+  }
+
+  function unlockSpecials(){
+    let got = false;
+    SPECIALS.forEach(sp=>{
+      if(!G.specials[sp.id] && G.myScore >= sp.unlock){
+        G.specials[sp.id] = true;
+        got = true;
+        showToast(sp.name + ' 해금!', 'info');
+      }
+    });
+    if(got) refreshSpecialBar();
   }
 
   function setBadge(t, c){ const e=$('turnBadge'); e.textContent=t; e.className='turnbadge '+c; }
@@ -294,15 +384,34 @@
   function myShoot(nx, power){
     const b = G.ball;
     G.myShots++;
+    const sp = G.selected;          // null | power | curve | freeze
     b.sx = b.x; b.sy = b.y;
     const spread = TOP.w/2 - 22;
-    b.tx = TOP.cx + Math.max(-1, Math.min(1, nx*1.6)) * spread;
+    let aimN = Math.max(-1, Math.min(1, nx*1.6));
+    b.tx = TOP.cx + aimN * spread;
     b.ty = TOP.y0 + 34 + Math.random()*44;
     b.arc = 70 + power*70;
     b.dur = 0.62 + (1-power)*0.22;
     b.t = 0; b.live = true; b.spin = -nx*4;
+    b.special = sp;
+    b.curveAmp = 0;
+
+    if(sp === 'power'){
+      b.arc = 40 + power*30;       // 낮고 강하게
+      b.dur = 0.42;                // 빠름
+      b.spin = 0;
+    } else if(sp === 'curve'){
+      b.curveAmp = (aimN >= 0 ? -1 : 1) * 92;   // 반대로 휘어 들어감
+      b.dur = 0.78;
+    } else if(sp === 'freeze'){
+      G.keeperFrozen = 2.2;        // 상대 골키퍼 정지
+      b.dur = 0.6;
+    }
+
+    if(sp){ G.gauge = 0; G.selected = null; refreshSpecialBar(); }
     G.phase = 'flyingUp';
-    setBadge('슛!', 'me'); setHint('');
+    setBadge(sp ? (SPECIALS.find(x=>x.id===sp).name + '!') : '슛!', 'me');
+    setHint('');
   }
 
   function aiShoot(){
@@ -332,11 +441,27 @@
   function resolveUp(){
     const b = G.ball;
     const inGoal = Math.abs(b.tx - TOP.cx) < TOP.w/2 - 10 && b.ty > TOP.y0 && b.ty < TOP.y1;
-    const saved = inGoal && Math.abs(b.tx - G.opp.x) < DIFF[diff].blockW/2;
-    if(!inGoal){ showToast('빗나감','save'); burst(b.tx,b.ty,'#e2c15c',14); }
-    else if(saved){ showToast('막혔다','save'); burst(b.tx,b.ty,'#ff5d6c',16); G.shake=7; }
-    else { G.myScore++; showToast('골!','goal'); burst(b.tx,b.ty,'#5ee07a',30); G.shake=9; updateScore(); }
-    b.live = false;
+    const keeperHalf = DIFF[diff].blockW/2 * (b.special === 'power' ? 0.45 : 1);
+    const saved = inGoal && Math.abs(b.tx - G.opp.x) < keeperHalf;
+
+    if(!inGoal){
+      showToast('빗나감','save'); burst(b.tx,b.ty,'#e2c15c',14);
+      G.gauge = Math.min(G.gaugeMax, G.gauge + 12);
+    } else if(saved){
+      showToast(b.special === 'power' ? '밀어냈다!' : '막혔다','save');
+      burst(b.tx,b.ty,'#ff5d6c',16); G.shake=7;
+      G.gauge = Math.min(G.gaugeMax, G.gauge + 20);
+    } else {
+      G.myScore++;
+      showToast(b.special ? '특수슛 성공!' : '골!','goal');
+      burst(b.tx,b.ty,'#5ee07a', b.special ? 42 : 30); G.shake = b.special ? 13 : 9;
+      G.gauge = Math.min(G.gaugeMax, G.gauge + 30);
+      updateScore();
+      unlockSpecials();
+    }
+    b.live = false; b.special = null; b.curveAmp = 0;
+    $('danger').classList.remove('on');
+    refreshSpecialBar(); refreshGauge();
     setTimeout(()=>{
       if(!G.running) return;
       if(checkEnd()) return;
@@ -348,10 +473,34 @@
     const b = G.ball;
     const inGoal = Math.abs(b.tx - BOT.cx) < BOT.w/2 - 10 && b.ty > BOT.y0 && b.ty < BOT.y1;
     const saved = inGoal && Math.abs(b.tx - G.me.x) < G.me.w/2 + 14;
-    if(!inGoal){ showToast('상대 빗나감','save'); burst(b.tx,b.ty,'#e2c15c',14); }
-    else if(saved){ G.saves++; showToast('막았다!','goal'); burst(b.tx,b.ty,'#5ee07a',24); G.shake=6; }
-    else { G.oppScore++; showToast('실점','lose'); burst(b.tx,b.ty,'#ff5d6c',26); G.shake=11; updateScore(); }
-    b.live = false;
+    const margin = Math.abs(b.tx - G.me.x) - (G.me.w/2 + 14);
+
+    if(!inGoal){
+      showToast('상대 빗나감','save'); burst(b.tx,b.ty,'#e2c15c',14);
+      G.gauge = Math.min(G.gaugeMax, G.gauge + 14);
+    } else if(saved){
+      G.saves++;
+      // 아슬아슬하게 막았으면 보너스
+      if(margin > -22){
+        G.nearMiss++;
+        showToast('아슬아슬! +게이지','goal');
+        burst(b.tx,b.ty,'#ffd166',28);
+        G.gauge = Math.min(G.gaugeMax, G.gauge + 40);
+      } else {
+        showToast('막았다!','goal');
+        burst(b.tx,b.ty,'#5ee07a',24);
+        G.gauge = Math.min(G.gaugeMax, G.gauge + 24);
+      }
+      G.shake = 8;
+    } else {
+      G.oppScore++;
+      showToast('실점','lose'); burst(b.tx,b.ty,'#ff5d6c',26); G.shake=11;
+      G.gauge = Math.max(0, G.gauge - 12);
+      updateScore();
+    }
+    b.live = false; b.special = null; b.curveAmp = 0;
+    $('danger').classList.remove('on');
+    refreshSpecialBar(); refreshGauge();
     setTimeout(()=>{
       if(!G.running) return;
       if(checkEnd()) return;
@@ -376,6 +525,9 @@
     $('scoreboard').classList.add('hide');
     $('turnBadge').classList.add('hide');
     $('hint').classList.add('hide');
+    $('gaugewrap').classList.add('hide');
+    $('specialbar').classList.add('hide');
+    $('danger').classList.remove('on');
     $('ovTitle').textContent = win ? '승리' : '패배';
     $('ovBadge').textContent = DIFF[diff].name;
     $('ovScore').textContent = G.myScore + ' : ' + G.oppScore;
@@ -518,8 +670,9 @@
   // ---------- 루프 ----------
   function loop(now){
     if(!G.running) return;
-    const dt = Math.min((now - G.lastT)/1000, 0.05);
+    let dt = Math.min((now - G.lastT)/1000, 0.05);
     G.lastT = now;
+    if(G.slowmo > 0){ dt *= 0.45; G.slowmo -= 0.016; }
 
     if(!G.sudden){
       if(G.time > 0){
@@ -540,9 +693,10 @@
       }
     }
 
-    // 상대 캐릭터 좌우 이동
+    // 상대 캐릭터 좌우 이동 (얼음 슛이면 잠시 정지)
     const o = G.opp;
-    o.x += o.dir * o.speed * dt * 60;
+    if(G.keeperFrozen > 0){ G.keeperFrozen -= dt; }
+    else { o.x += o.dir * o.speed * dt * 60; }
     const olim = TOP.w/2 - 30;
     if(o.x < TOP.cx - olim){ o.x = TOP.cx - olim; o.dir = 1; }
     if(o.x > TOP.cx + olim){ o.x = TOP.cx + olim; o.dir = -1; }
@@ -556,12 +710,26 @@
     if(b.live){
       b.t += dt;
       const p = Math.min(b.t/b.dur, 1);
-      b.x = b.sx + (b.tx-b.sx)*p;
+      const curve = (b.curveAmp || 0) * Math.sin(p*Math.PI);
+      b.x = b.sx + (b.tx-b.sx)*p + curve;
       b.y = b.sy + (b.ty-b.sy)*p - Math.sin(p*Math.PI)*b.arc;
       b.spin += dt * 9 * (b.tx > b.sx ? 1 : -1);
       G.trail.push({x:b.x, y:b.y, p});
       if(G.trail.length > 16) G.trail.shift();
+
+      // 수비 중 긴장감: 공이 골라인에 가까워지고 내 몸에서 멀면 위험 표시 + 슬로우
+      if(G.phase === 'flyingDown'){
+        const near = p > 0.55;
+        const dist = Math.abs(b.x - G.me.x);
+        const risky = near && dist < 130;
+        $('danger').classList.toggle('on', risky);
+        if(p > 0.72 && dist < 90){
+          G.slowmo = 0.28;   // 아슬아슬 구간 슬로우
+        }
+      }
+
       if(p >= 1){
+        $('danger').classList.remove('on');
         if(G.phase === 'flyingUp') resolveUp();
         else if(G.phase === 'flyingDown') resolveDown();
       }
@@ -600,6 +768,7 @@
     $('scoreboard').classList.remove('hide');
     $('turnBadge').classList.remove('hide');
     $('hint').classList.remove('hide');
+    $('gaugewrap').classList.remove('hide');
     resetMatch();
     G.running = true;
     G.lastT = performance.now();
