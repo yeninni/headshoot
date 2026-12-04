@@ -86,6 +86,20 @@
   .gaugewrap i{display:block;height:100%;width:0%;border-radius:99px;
     background:linear-gradient(90deg,#5ee07a,#ffd166);transition:width .18s}
   .gaugewrap.full i{background:linear-gradient(90deg,#ffd166,#ff9f1c);box-shadow:0 0 12px rgba(255,209,102,.75)}
+  .danger{position:absolute;inset:0;z-index:5;pointer-events:none;opacity:0;
+    background:
+      radial-gradient(ellipse at 50% 88%, rgba(255,40,70,.5), rgba(255,40,70,0) 46%),
+      radial-gradient(ellipse at 50% 50%, rgba(255,0,30,0) 58%, rgba(255,0,30,.5) 100%);
+    box-shadow:inset 0 0 0 5px rgba(255,50,80,.8), inset 0 0 34px rgba(255,0,40,.5);
+    transition:opacity .06s linear}
+  .danger.on{opacity:1;animation:dangerPulse .42s ease-in-out infinite alternate}
+  @keyframes dangerPulse{from{opacity:.62}to{opacity:1}}
+  .dangertxt{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%) scale(.9);
+    z-index:6;pointer-events:none;opacity:0;font-weight:900;font-size:30px;letter-spacing:.08em;
+    color:#fff;text-shadow:0 0 18px rgba(255,40,70,.95),0 2px 0 rgba(0,0,0,.4);
+    transition:opacity .08s}
+  .dangertxt.on{opacity:1;animation:dangerTxt .5s ease-in-out infinite alternate}
+  @keyframes dangerTxt{from{transform:translate(-50%,-50%) scale(.86)}to{transform:translate(-50%,-50%) scale(1.06)}}
   .big{font-size:44px;font-weight:900;letter-spacing:-.03em;margin:2px 0}
   .center{text-align:center}
   .statrow{display:flex;justify-content:center;gap:26px;margin:14px 0 18px}
@@ -127,6 +141,8 @@
   <div class="turnbadge hide" id="turnBadge">내 공</div>
   <div class="gaugewrap hide" id="gaugewrap"><i id="gaugefill"></i></div>
   <div class="specialbar hide" id="specialbar"></div>
+  <div class="danger" id="danger"></div>
+  <div class="dangertxt" id="dangertxt">위험!</div>
   <div class="toast" id="toast"></div>
   <div class="hint hide" id="hint">위로 튕겨 슛</div>
 
@@ -257,6 +273,7 @@
     gauge:0, gaugeMax:100, selected:null,
     specials:{power:false, curve:false, freeze:false},
     keeperFrozen:0, nearMiss:0,
+    dangerLevel:0, zoom:1, slowmo:0,
     goldZoneX:TOP.cx
   };
 
@@ -297,6 +314,7 @@
     G.rebound = null;
     G.fireball = null;
     G.trail = [];
+    clearDanger();
     G.me.tx = G.me.x;
     if(who === 'me'){
       G.phase = 'mine';
@@ -597,6 +615,7 @@
     $('hint').classList.add('hide');
     $('gaugewrap').classList.add('hide');
     $('specialbar').classList.add('hide');
+    clearDanger();
     $('ovTitle').textContent = win ? '승리' : '패배';
     $('ovBadge').textContent = DIFF[diff].name;
     $('ovScore').textContent = G.myScore + ' : ' + G.oppScore;
@@ -752,6 +771,44 @@
     ctx.fill();
   }
 
+  let AC = null, lastBeat = 0;
+  function beat(strength){
+    try{
+      if(!AC) AC = new (window.AudioContext||window.webkitAudioContext)();
+      const t = AC.currentTime;
+      const o = AC.createOscillator(), g = AC.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(78, t);
+      o.frequency.exponentialRampToValueAtTime(42, t + 0.16);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.05 + strength*0.12, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+      o.connect(g).connect(AC.destination);
+      o.start(t); o.stop(t + 0.24);
+    }catch(e){}
+  }
+
+  function clearDanger(){
+    $('danger').classList.remove('on');
+    $('dangertxt').classList.remove('on');
+    G.dangerLevel = 0; G.zoom = 1; G.slowmo = 0;
+  }
+
+  function drawThreatMark(){
+    const lv = G.dangerLevel || 0;
+    if(lv < 0.12) return;
+    const r = 26 + lv*16;
+    ctx.save();
+    ctx.globalAlpha = 0.35 + lv*0.55;
+    ctx.strokeStyle = lv > 0.6 ? '#ff3d5a' : '#ffd166';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(G.ball.tx, BOT.y0 + 26, r, 0, Math.PI*2); ctx.stroke();
+    ctx.globalAlpha = 0.18 + lv*0.3;
+    ctx.fillStyle = lv > 0.6 ? '#ff3d5a' : '#ffd166';
+    ctx.beginPath(); ctx.arc(G.ball.tx, BOT.y0 + 26, r*0.55, 0, Math.PI*2); ctx.fill();
+    ctx.restore();
+  }
+
   function drawAim(){
     if(!aim) return;
     const len = Math.hypot(aim.dx, aim.dy);
@@ -794,8 +851,9 @@
   // ---------- 루프 ----------
   function loop(now){
     if(!G.running) return;
-    const dt = Math.min((now - G.lastT)/1000, 0.05);
+    let dt = Math.min((now - G.lastT)/1000, 0.05);
     G.lastT = now;
+    if(G.slowmo > 0){ dt *= 0.34; G.slowmo -= 0.016; }
 
     if(!G.sudden){
       if(G.time > 0){
@@ -866,6 +924,32 @@
       G.trail.push({x:b.x, y:b.y, p});
       if(G.trail.length > 16) G.trail.shift();
 
+      // 수비 중 긴장감: 착지 지점이 내 몸에서 얼마나 떨어졌는지로 위험도 결정
+      if(G.phase === 'flyingDown'){
+        // 위협도: 착지 지점이 내 몸에서 얼마나 떨어졌는가
+        const gap = Math.abs(b.tx - G.me.x);
+        const threat = Math.max(0, 1 - gap / 340);
+        // 진행도: 시간이 아니라 '공이 내 골문에 얼마나 가까워졌는가'로 센다
+        // (이 버전은 공이 골라인 앞에서 일찍 판정되므로 시간 기준은 경고가 너무 짧다)
+        const span = Math.max(1, b.ty - b.sy);
+        const prog = Math.max(0, Math.min(1, (b.y - b.sy) / span));
+        G.dangerLevel = Math.max(threat * (0.45 + prog * 0.55), 0.22 + prog * 0.78);
+
+        $('danger').classList.toggle('on', G.dangerLevel > 0.24);
+        $('dangertxt').classList.toggle('on', G.dangerLevel > 0.40);
+
+        if(G.dangerLevel > 0.42){
+          const t2 = performance.now();
+          if(t2 - lastBeat > (620 - G.dangerLevel*340)){ lastBeat = t2; beat(G.dangerLevel); }
+        }
+        if(prog > 0.5){
+          G.slowmo = 0.6;
+          G.zoom = 1 + 0.10 * Math.min(1, (prog-0.5)/0.35);
+        } else {
+          G.zoom += (1 - G.zoom) * 0.2;
+        }
+      }
+
       const keeperHalf = DIFF[diff].blockW/2 * (b.special === 'power' ? 0.45 : 1);
       if(G.phase === 'flyingUp' && G.myScore >= BLOCKER_GOALS && b.special !== 'power' &&
          prevY > BLOCKER_FOOT - 24 && b.y <= BLOCKER_FOOT - 24 && Math.abs(b.x - G.blocker.x) < 27){
@@ -875,8 +959,10 @@
         resolveUp(o);
       } else if(G.phase === 'flyingDown' && prevY < MY_FOOT - 36 && b.y >= MY_FOOT - 36 &&
                 Math.abs(b.x - G.me.x) < G.me.w/2 + 14){
+        clearDanger();
         resolveDown(true);
       } else if(p >= 1){
+        clearDanger();
         if(G.phase === 'flyingUp') resolveUp();
         else if(G.phase === 'flyingDown') resolveDown();
       }
@@ -895,6 +981,10 @@
 
     // 그리기
     ctx.save();
+    if(G.zoom > 1.001){
+      const z = G.zoom;
+      ctx.translate(W/2, H*0.82); ctx.scale(z, z); ctx.translate(-W/2, -H*0.82);
+    }
     if(G.shake > 0){
       ctx.translate((Math.random()-0.5)*G.shake, (Math.random()-0.5)*G.shake);
       G.shake *= 0.86; if(G.shake < 0.4) G.shake = 0;
@@ -917,6 +1007,7 @@
     // 내 캐릭터
     drawSprite(PLAYERS[chosen].img, G.me.x, MY_FOOT, MY_H, false, G.me);
 
+    if(G.phase === 'flyingDown' && G.ball.live) drawThreatMark();
     drawFireball();
     drawBall();
     if(G.phase === 'mine') drawAim();
