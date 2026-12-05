@@ -125,8 +125,6 @@
     </div>
     <div class="label">내 선수</div>
     <div class="grid" id="grid"></div>
-    <div class="label">상대 선수</div>
-    <div class="grid" id="grid2"></div>
     <div class="spacer"></div>
     <button id="startBtn">킥오프</button>
     <button class="ghost" id="howBtn">어떻게 하는 거예요?</button>
@@ -137,7 +135,7 @@
   <div class="scoreboard hide" id="scoreboard">
     <div class="sb"><span>나</span><b id="myScore">0</b></div>
     <div class="clock" id="clock">60</div>
-    <div class="sb"><b id="oppScore">0</b><span>상대</span></div>
+    <div class="sb"><b id="oppScore">0</b><span id="opponentName" title="상대 선수">상대</span></div>
     <div class="match-venue" id="matchVenue"></div>
   </div>
   <div class="turnbadge hide" id="turnBadge">내 공</div>
@@ -189,7 +187,7 @@
     {name:'주먹', img:'fist', style:'낮은 돌진', speed:1.12, reach:-3, stride:19, lift:3, shot:'drive'},
     {name:'포니', img:'pony', style:'경쾌한 스텝', speed:1.02, reach:3, stride:27, lift:7, shot:'curve'}
   ];
-  let oppIdx = 1;
+  let oppIdx;
   function oppPlayer(){ return PLAYERS[oppIdx]; }
 
   let chosen = 0, diff = 1;
@@ -227,6 +225,33 @@
   let stageNumber = Math.min(STAGE_COUNT, cleared[diff] + 1);
   let nextStage = stageNumber;
   let turnTimer;
+  const opponentSchedules = new Map();
+
+  function stageOpponent(){
+    const key = `headshoot.opponents.${diff}.${PLAYERS[chosen].img}`;
+    if(opponentSchedules.has(key)) return opponentSchedules.get(key)[stageNumber - 1];
+
+    const pool = PLAYERS.map((_, i) => i).filter(i => i !== chosen);
+    let schedule;
+    try { schedule = JSON.parse(localStorage.getItem(key)); } catch {}
+    if(!Array.isArray(schedule) || schedule.length !== STAGE_COUNT ||
+       !schedule.every((i, stage) => pool.includes(i) && i !== schedule[stage - 1])){
+      schedule = [];
+      while(schedule.length < STAGE_COUNT){
+        const round = [...pool];
+        for(let i = round.length - 1; i > 0; i--){
+          const j = Math.floor(Math.random() * (i + 1));
+          [round[i], round[j]] = [round[j], round[i]];
+        }
+        if(round[0] === schedule.at(-1)) [round[0], round[1]] = [round[1], round[0]];
+        schedule.push(...round);
+      }
+      schedule.length = STAGE_COUNT;
+      try { localStorage.setItem(key, JSON.stringify(schedule)); } catch {}
+    }
+    opponentSchedules.set(key, schedule);
+    return schedule[stageNumber - 1];
+  }
 
   function showCurrentVenue(){
     stageNumber = Math.min(STAGE_COUNT, cleared[diff] + 1);
@@ -239,28 +264,22 @@
     const preview = $('venuePreview');
     preview.getContext('2d').drawImage(venueBackdrop(), 0, 0, W, 340, 0, 0, preview.width, preview.height);
   }
-  const grid = $('grid'), grid2 = $('grid2');
-  function buildGrid(container, isMine){
-    container.innerHTML = '';
-    PLAYERS.forEach((p,i)=>{
-      const el = document.createElement('div');
-      const active = isMine ? (chosen === i) : (oppIdx === i);
-      el.className = 'pcard' + (active ? ' on' : '');
-      el.innerHTML = '<img src="'+FACES[p.img]+'" alt="">' + '<div class="pname">'+p.name+'<small class="pstyle">'+p.style+'</small></div>';
-      el.addEventListener('click', ()=>{
-        if(isMine){
-          if(i === oppIdx) return;      // 같은 선수끼리는 안 됨
-          chosen = i;
-        } else {
-          if(i === chosen) return;
-          oppIdx = i;
-        }
-        buildGrid(grid, true); buildGrid(grid2, false);
-      });
-      container.appendChild(el);
+  const grid = $('grid');
+  PLAYERS.forEach((player, i)=>{
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'pcard' + (chosen === i ? ' on' : '');
+    card.setAttribute('aria-pressed', chosen === i);
+    card.innerHTML = `<img src="${FACES[player.img]}" alt=""><span class="pname">${player.name}<small class="pstyle">${player.style}</small></span>`;
+    card.addEventListener('click', ()=>{
+      chosen = i;
+      for(const button of grid.children){
+        button.classList.toggle('on', button === card);
+        button.setAttribute('aria-pressed', button === card);
+      }
     });
-  }
-  buildGrid(grid, true); buildGrid(grid2, false);
+    grid.appendChild(card);
+  });
   [...$('diffs').children].forEach(b=>{
     b.addEventListener('click', ()=>{
       diff = +b.dataset.d;
@@ -1301,7 +1320,8 @@
 
   function start(){
     enableMatchAudio();
-    if(oppIdx === chosen) oppIdx = (chosen + 1) % PLAYERS.length;
+    oppIdx = stageOpponent();
+    $('opponentName').textContent = oppPlayer().name;
     $('pick').classList.add('hide');
     $('over').classList.add('hide');
     $('scoreboard').classList.remove('hide');
