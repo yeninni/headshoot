@@ -43,9 +43,9 @@
   .title-dialog::backdrop{background:#070d22b8}
   .title-dialog h2{margin:0 0 6px;font-size:22px}
   .title-dialog .sub{color:#b6c6df}
-  .rank-list{margin:12px 0 18px;padding-left:30px}
-  .rank-list li{padding:7px 4px;border-bottom:1px solid #33466a}
-  .rank-list strong{float:right;color:#ffe16d}
+  .best-record{display:flex;justify-content:space-between;gap:12px;margin:12px 0 18px;
+    padding:9px 0;border-bottom:1px solid #33466a}
+  .best-record strong{color:#ffe16d}
   .sound-option{display:flex;align-items:center;justify-content:space-between;padding:14px 0 19px;font-weight:700}
   .sound-option input{width:22px;height:22px;accent-color:#ffca27}
   h1{margin:0 0 6px;font-size:23px;letter-spacing:-.02em}
@@ -77,8 +77,6 @@
   #pick .pixel-frame.on::before{box-shadow:inset 0 0 13px #38d97938}
   .home-btn{width:auto;padding:9px 13px;font-size:12px}
   #pick .label{font-size:clamp(13px,3.9cqw,17px);color:var(--picker-dim);font-weight:850;margin:13px 0 7px}
-  .row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
-  .dbtn{padding:11px 5px;font-weight:850;font-size:clamp(13px,4.3cqw,17px);min-height:44px}
   .venue-card{display:flex;align-items:center;gap:12px;margin-top:12px;padding:10px 11px}
   #pick .venue-card{--edge:linear-gradient(90deg,var(--venue-color,#9ee6d7),#31765f 35%);--surface:#071b17}
   .venue-card canvas{width:clamp(78px,24cqw,116px);height:clamp(48px,15cqw,72px);flex:none;border-radius:5px;
@@ -172,7 +170,7 @@
       <div class="title-actions">
         <button class="title-start" id="enterBtn" type="button"><span aria-hidden="true">▶</span> 게임 시작</button>
         <div class="title-shortcuts">
-          <button id="rankBtn" type="button"><span aria-hidden="true">🏆</span> 랭킹</button>
+          <button id="rankBtn" type="button"><span aria-hidden="true">🏆</span> 기록</button>
           <button id="characterBtn" type="button"><span aria-hidden="true">👕</span> 캐릭터</button>
           <button id="settingsBtn" type="button"><span aria-hidden="true">⚙</span> 설정</button>
         </div>
@@ -183,8 +181,7 @@
   <dialog class="title-dialog" id="titleDialog" aria-labelledby="dialogTitle">
     <h2 id="dialogTitle"></h2>
     <div id="rankPanel" class="hide">
-      <p class="sub">이 브라우저의 클리어 기록</p>
-      <ol class="rank-list" id="rankList"></ol>
+      <div class="best-record"><span>내 최다 스테이지 클리어</span><strong id="bestStage"></strong></div>
     </div>
     <div id="settingsPanel" class="hide">
       <label class="sound-option" for="soundEnabled">경기 효과음 <input type="checkbox" id="soundEnabled"></label>
@@ -196,12 +193,6 @@
     <div class="pick-header">
       <h1>헤드슛</h1>
       <button class="home-btn pixel-frame" id="homeBtn" type="button">‹ 타이틀로</button>
-    </div>
-    <div class="label">난이도</div>
-    <div class="row3" id="diffs">
-      <button class="dbtn pixel-frame" data-d="0" aria-pressed="false">쉬움</button>
-      <button class="dbtn pixel-frame on" data-d="1" aria-pressed="true">보통</button>
-      <button class="dbtn pixel-frame" data-d="2" aria-pressed="false">독함</button>
     </div>
     <div class="venue-card pixel-frame" id="venueCard" aria-live="polite">
       <canvas id="venuePreview" width="184" height="120" aria-hidden="true"></canvas>
@@ -221,7 +212,7 @@
 
   <div class="scoreboard hide" id="scoreboard">
     <div class="sb"><span>나</span><b id="myScore">0</b></div>
-    <div class="clock" id="clock">60</div>
+    <div class="clock" id="clock">30</div>
     <div class="sb"><b id="oppScore">0</b><span id="opponentName" title="상대 선수">상대</span></div>
     <div class="match-venue" id="matchVenue"></div>
   </div>
@@ -234,7 +225,7 @@
 
   <div class="screen hide" id="over">
     <h1 id="ovTitle" class="center">승리</h1>
-    <div class="center"><span class="lvbadge" id="ovBadge">난이도</span></div>
+    <div class="center"><span class="lvbadge" id="ovBadge">경기장</span></div>
     <div class="center"><div class="big" id="ovScore">0 : 0</div></div>
     <div class="statrow">
       <div><span>내 슛</span><strong id="ovMyShot">0</strong></div>
@@ -244,7 +235,7 @@
     <p class="sub center" id="ovMsg"></p>
     <div class="spacer"></div>
     <button id="nextBtn">한 판 더</button>
-    <button class="ghost" id="retryBtn">선수·난이도 설정</button>
+    <button class="ghost" id="retryBtn">선수 다시 고르기</button>
   </div>
 
 </div></div>
@@ -273,7 +264,7 @@
   Object.keys(FACES).forEach(k=>{ const im = new Image(); im.src = FACES[k]; sprites[k] = im; });
 
   const PLAYERS = [
-    {name:'메시', img:'messi', style:'빠른 스텝', speed:1.16, reach:0, stride:24, lift:4, shot:'drive'},
+    {name:'수염', img:'messi', style:'빠른 스텝', speed:1.16, reach:0, stride:24, lift:4, shot:'drive'},
     {name:'곱슬', img:'curl', style:'가벼운 바운스', speed:1.05, reach:0, stride:21, lift:10, shot:'curve'},
     {name:'브라운', img:'brown', style:'넓은 수비', speed:0.86, reach:8, stride:13, lift:5, shot:'drive'},
     {name:'골드', img:'gold', style:'긴 보폭', speed:1.08, reach:1, stride:14, lift:8, shot:'lob'},
@@ -290,7 +281,7 @@
   let oppIdx;
   function oppPlayer(){ return PLAYERS[oppIdx]; }
 
-  let chosen = 0, diff = 1;
+  let chosen = 0;
   const VENUES = [
     {name:'맨유 경기장', sign:'OLD TRAFFORD', accent:'#ef5462', trim:'#ffd787', stand:'#672531', frame:'#4b2732',
       sky:'#171c29', pitch:'#235c3d', roof:'truss', tiers:3},
@@ -314,25 +305,27 @@
       sky:'#16182e', pitch:'#39415a', setting:'street'}
   ];
   const STAGE_COUNT = VENUES.length;
-  const PROGRESS_KEY = 'headshoot.stageProgress';
+  const MATCH_SECONDS = 30;
+  const CAMPAIGN_KEY = 'headshoot.campaign30';
   const SOUND_KEY = 'headshoot.soundEnabled';
   let soundEnabled = true;
   try { soundEnabled = localStorage.getItem(SOUND_KEY) !== 'off'; } catch {}
-  let cleared = [0, 0, 0];
+  const campaign = {stage:1, best:0};
   try {
-    const saved = JSON.parse(localStorage.getItem(PROGRESS_KEY));
-    if(Array.isArray(saved)){
-      cleared = cleared.map((_, i) => Number.isInteger(saved[i]) ? Math.min(STAGE_COUNT, Math.max(0, saved[i])) : 0);
+    const saved = JSON.parse(localStorage.getItem(CAMPAIGN_KEY));
+    if(Number.isInteger(saved?.best)) campaign.best = Math.max(0, Math.min(saved.best, STAGE_COUNT));
+    if(Number.isInteger(saved?.stage) && saved.stage >= 1 &&
+       saved.stage <= Math.min(STAGE_COUNT, campaign.best + 1)){
+      campaign.stage = saved.stage;
     }
   } catch {}
-  let stageNumber = Math.min(STAGE_COUNT, cleared[diff] + 1);
-  let nextStage = stageNumber;
+  let stageNumber = campaign.stage;
   let turnTimer;
   let toastTimer;
   const opponentSchedules = new Map();
 
   function stageOpponent(){
-    const key = `headshoot.opponents.${PLAYERS.length}.${diff}.${PLAYERS[chosen].img}`;
+    const key = `headshoot.opponents.campaign.${PLAYERS.length}.${PLAYERS[chosen].img}`;
     if(opponentSchedules.has(key)) return opponentSchedules.get(key)[stageNumber - 1];
 
     const pool = PLAYERS.map((_, i) => i).filter(i => i !== chosen);
@@ -358,13 +351,11 @@
   }
 
   function showCurrentVenue(){
-    stageNumber = Math.min(STAGE_COUNT, cleared[diff] + 1);
+    stageNumber = campaign.stage;
     const venue = VENUES[stageNumber - 1];
-    const complete = cleared[diff] === STAGE_COUNT;
-    $('venueProgress').textContent = complete ? '10개 스테이지 완료' : `스테이지 ${stageNumber}/${STAGE_COUNT}`;
+    $('venueProgress').textContent = `스테이지 ${stageNumber}/${STAGE_COUNT} · ${MATCH_SECONDS}초 경기`;
     $('venueName').textContent = venue.name;
     $('venueCard').style.setProperty('--venue-color', venue.accent);
-    $('startBtn').textContent = complete ? '마지막 경기 다시 하기' : '킥오프';
     const preview = $('venuePreview');
     const miniature = preview.getContext('2d');
     const previewDepth = 805;
@@ -394,16 +385,6 @@
       }
     });
     grid.appendChild(card);
-  });
-  [...$('diffs').children].forEach(b=>{
-    b.addEventListener('click', ()=>{
-      diff = +b.dataset.d;
-      for(const button of $('diffs').children){
-        button.classList.toggle('on', button === b);
-        button.setAttribute('aria-pressed', button === b);
-      }
-      showCurrentVenue();
-    });
   });
 
   // ---------- 캔버스 ----------
@@ -450,8 +431,8 @@
   const BLOCKER_FOOT = OPP_FOOT + 94;
 
   const G = {
-    running:false, over:false, sudden:false, suddenTime:20,
-    time:60, myScore:0, oppScore:0, myShots:0, oppShots:0, saves:0,
+    running:false, over:false, endsAt:0,
+    time:MATCH_SECONDS, myScore:0, oppScore:0, myShots:0, oppShots:0, saves:0,
     phase:'mine',
     ball:{x:W/2, y:BALL_Y, sx:0, sy:0, tx:0, ty:0, arc:0, t:0, dur:1, live:false, spin:0, r:BALL_RADIUS},
     me:{x:W/2, tx:W/2, vx:0, w:74, step:0, motion:0, kick:0, size:1, shrink:0},
@@ -476,11 +457,9 @@
     {id:'glove', name:'수호장갑', hint:'상대 공이 들어가기 전에 눌러 1초간 선방 범위 확대', unlock:1, defense:true, icon:'🧤'}
   ];
 
-  const DIFF = [
-    {name:'쉬움', oppSpeed:1.6, aiAim:0.42, aiDelay:1.9, blockW:96, target:5},
-    {name:'보통',  oppSpeed:2.6, aiAim:0.72, aiDelay:1.4, blockW:80, target:5},
-    {name:'독함',  oppSpeed:3.6, aiAim:0.9,  aiDelay:1.0, blockW:66, target:5}
-  ];
+  function stagePressure(){
+    return (stageNumber - 1) / (STAGE_COUNT - 1);
+  }
 
   function stageLabel(){
     return `${stageNumber}/${STAGE_COUNT} · ${VENUES[stageNumber - 1].name}`;
@@ -499,13 +478,13 @@
     clearTimeout(turnTimer);
     clearTimeout(toastTimer);
     $('toast').className = 'toast';
-    G.time = 60; G.myScore = 0; G.oppScore = 0;
+    G.time = MATCH_SECONDS; G.myScore = 0; G.oppScore = 0;
     G.myShots = 0; G.oppShots = 0; G.saves = 0;
-    G.over = false; G.sudden = false; G.suddenTime = 20;
+    G.over = false;
     G.particles = []; G.trail = []; G.shake = 0;
     G.me.x = W/2; G.me.tx = W/2; G.me.vx = 0;
     G.opp.x = W/2; G.opp.patrol = 0;
-    G.opp.speed = (DIFF[diff].oppSpeed + (stageNumber - 1)*0.13) * oppPlayer().speed;
+    G.opp.speed = (1.6 + stagePressure()*2.6) * oppPlayer().speed;
     for(const player of [G.me, G.opp]){
       player.step = player.motion = player.kick = player.shrink = 0;
       player.size = 1;
@@ -519,6 +498,7 @@
     buildSpecialBar();
     giveBall('me');
     updateScore();
+    updateClock();
   }
 
   function giveBall(who){
@@ -542,7 +522,7 @@
       b.x = G.opp.x; b.y = OPP_FOOT - 2;
       setBadge('상대 공', 'them');
       setHint('좌우로 끌어서 막으세요');
-      G.aiDelay = DIFF[diff].aiDelay * (0.57 + Math.random()*0.85) * (1 - (stageNumber - 1)*0.027);
+      G.aiDelay = (1.58 - stagePressure()*0.82) * (0.57 + Math.random()*0.85);
     }
     refreshSpecialBar();
   }
@@ -614,8 +594,12 @@
   function updateScore(){
     $('myScore').textContent = G.myScore;
     $('oppScore').textContent = G.oppScore;
-    $('clock').textContent = Math.ceil(G.time);
-    $('clock').classList.toggle('warn', G.time <= 10);
+  }
+  function updateClock(){
+    const clock = $('clock');
+    const seconds = String(Math.ceil(G.time));
+    if(clock.textContent !== seconds) clock.textContent = seconds;
+    clock.classList.toggle('warn', G.time <= 5);
   }
 
   function toGame(cx, cy){
@@ -716,12 +700,12 @@
     const b = G.ball;
     G.oppShots++;
     G.opp.kick = 0.32;
-    const D = DIFF[diff];
+    const pressure = stagePressure();
     const predicted = G.me.x + (G.me.tx - G.me.x) * 0.65;
     const side = Math.abs(predicted - BOT.cx) < 12 ? (Math.random() < 0.5 ? -1 : 1) :
                  predicted < BOT.cx ? 1 : -1;
     const spread = BOT.w/2 - b.r - 7;
-    const aimChance = Math.min(0.97, D.aiAim + (stageNumber - 1)*0.035);
+    const aimChance = 0.47 + pressure*0.48;
     const tx = Math.random() < aimChance ? BOT.cx + side * spread * (0.72 + Math.random()*0.28) :
                BOT.cx + (Math.random()*2 - 1) * spread;
     const styles = ['drive', 'curve', 'lob'];
@@ -730,9 +714,8 @@
     b.tx = tx;
     b.ty = BOT.y0 + 30 + Math.random()*50;
     b.arc = style === 'lob' ? 120 : style === 'drive' ? 12 : 55;
-    b.dur = (style === 'drive' ? 0.83 : style === 'curve' ? 1.02 : 1.23) - diff * 0.055 -
-      (stageNumber - 1)*0.009 + Math.random()*0.16;
-    b.curveAmp = style === 'curve' ? (tx < BOT.cx ? 1 : -1) * (58 + diff*13) : 0;
+    b.dur = (style === 'drive' ? 0.83 : style === 'curve' ? 1.02 : 1.23) - pressure*0.15 + Math.random()*0.16;
+    b.curveAmp = style === 'curve' ? (tx < BOT.cx ? 1 : -1) * (58 + pressure*36) : 0;
     b.t = 0; b.live = true; b.spin = (tx > b.sx ? 1 : -1)*4;
     G.phase = 'flyingDown';
     refreshSpecialBar();
@@ -837,9 +820,7 @@
     b.live = false; b.special = null; b.curveAmp = 0;
     refreshSpecialBar(); refreshGauge();
     turnTimer = setTimeout(()=>{
-      if(!G.running) return;
-      if(checkEnd()) return;
-      giveBall('them');
+      if(G.running) giveBall('them');
     }, 700);
   }
 
@@ -887,32 +868,15 @@
     b.live = false; b.special = null; b.curveAmp = 0;
     refreshSpecialBar(); refreshGauge();
     turnTimer = setTimeout(()=>{
-      if(!G.running) return;
-      if(checkEnd()) return;
-      giveBall('me');
+      if(G.running) giveBall('me');
     }, 700);
-  }
-
-  function checkEnd(){
-    const target = DIFF[diff].target;
-    const lead = G.myScore - G.oppScore;
-    if(G.myScore >= target || G.oppScore >= target || (G.sudden && lead !== 0)){
-      finish(lead);
-      return true;
-    }
-    if(!G.sudden && G.time <= 0){
-      if(lead !== 0){ finish(lead); return true; }
-      G.sudden = true; G.suddenTime = 20;
-      showToast('서든데스','info');
-      setHint('한 골이 승부를 가릅니다 (20초)');
-    }
-    return false;
   }
 
   function finish(result){
     clearTimeout(turnTimer);
     G.running = false; G.over = true;
     const win = result > 0;
+    const lost = result < 0;
     $('scoreboard').classList.add('hide');
     $('turnBadge').classList.add('hide');
     $('hint').classList.add('hide');
@@ -920,22 +884,21 @@
     $('matchEffects').textContent = '';
     $('specialbar').classList.add('hide');
     const lastStage = win && stageNumber === STAGE_COUNT;
-    if(win && stageNumber > cleared[diff]){
-      cleared[diff] = stageNumber;
-      try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(cleared)); } catch {}
-    }
-    nextStage = win && !lastStage ? stageNumber + 1 : stageNumber;
-    $('ovTitle').textContent = lastStage ? '10 스테이지 완료!' : win ? '스테이지 클리어!' :
-      result < 0 ? '패배' : '무승부';
+    if(win) campaign.best = Math.max(campaign.best, stageNumber);
+    campaign.stage = lost || lastStage ? 1 : win ? stageNumber + 1 : stageNumber;
+    try { localStorage.setItem(CAMPAIGN_KEY, JSON.stringify(campaign)); } catch {}
+    $('ovTitle').textContent = lastStage ? '10 스테이지 완주!' : win ? '스테이지 클리어!' :
+      lost ? '도전 종료' : '무승부';
     $('ovBadge').textContent = stageLabel();
     $('nextBtn').classList.remove('hide');
-    $('nextBtn').textContent = lastStage ? '마지막 경기 다시 하기' : win ? '다음 경기' : '다시 도전';
+    $('nextBtn').textContent = lost || lastStage ? '1 스테이지부터 다시' : win ? '다음 경기' : '같은 경기장 재경기';
     $('ovScore').textContent = G.myScore + ' : ' + G.oppScore;
     $('ovMyShot').textContent = G.myShots;
     $('ovSave').textContent = G.saves;
     $('ovRate').textContent = (G.myShots ? Math.round(G.myScore/G.myShots*100) : 0) + '%';
-    $('ovMsg').textContent = lastStage ? `${DIFF[diff].name} 난이도의 모든 스테이지를 클리어했어요.` :
-      win ? `다음 경기장은 ${VENUES[nextStage - 1].name}입니다.` : '같은 경기장에서 다시 도전할 수 있어요.';
+    $('ovMsg').textContent = lastStage ? '맨유 경기장부터 명동까지 모두 이겼어요.' :
+      win ? `다음 경기장은 ${VENUES[campaign.stage - 1].name}입니다.` :
+      lost ? `${stageNumber} 스테이지에서 이번 도전이 끝났어요.` : '같은 경기장에서 30초 재경기를 합니다.';
     $('over').classList.remove('hide');
   }
 
@@ -1479,24 +1442,14 @@
   // ---------- 루프 ----------
   function loop(now){
     if(!G.running) return;
-    const dt = Math.min((now - G.lastT)/1000, 0.05);
+    const dt = Math.max(0, Math.min((now - G.lastT)/1000, 0.05));
     G.lastT = now;
 
-    if(!G.sudden){
-      if(G.time > 0){
-        G.time -= dt;
-        if(G.time < 0) G.time = 0;
-        updateScore();
-      }
-      if(G.time <= 0 && checkEnd()) return;
-    } else {
-      G.suddenTime -= dt;
-      $('clock').textContent = Math.max(0, Math.ceil(G.suddenTime));
-      $('clock').classList.toggle('warn', G.suddenTime <= 6);
-      if(G.suddenTime <= 0){
-        finish(G.myScore - G.oppScore);
-        return;
-      }
+    G.time = Math.max(0, Math.min(MATCH_SECONDS,(G.endsAt-now)/1000));
+    updateClock();
+    if(G.time === 0){
+      finish(G.myScore - G.oppScore);
+      return;
     }
 
     updateHazards(dt);
@@ -1557,7 +1510,7 @@
       G.trail.push({x:b.x, y:b.y, p});
       if(G.trail.length > 16) G.trail.shift();
 
-      const keeperHalf = DIFF[diff].blockW/2 * o.size * (b.special === 'power' ? 0.45 : 1);
+      const keeperHalf = (33 + stagePressure()*12) * o.size * (b.special === 'power' ? 0.45 : 1);
       const keeperLine = OPP_FOOT - 28*o.size;
       const myLine = MY_FOOT - 36*G.me.size;
       const canSave = b.y >= myLine && (prevY < myLine || (G.gloveTime > 0 && p < 1));
@@ -1627,6 +1580,8 @@
   }
 
   function start(){
+    if(G.running) return;
+    stageNumber = campaign.stage;
     enableMatchAudio();
     oppIdx = stageOpponent();
     $('opponentName').textContent = oppPlayer().name;
@@ -1640,6 +1595,7 @@
     resetMatch();
     G.running = true;
     G.lastT = performance.now();
+    G.endsAt = G.lastT + MATCH_SECONDS*1000;
     requestAnimationFrame(loop);
   }
 
@@ -1648,7 +1604,7 @@
     $('pick').classList.remove('hide');
     $('pick').scrollTop = 0;
     if(focusCharacter) grid.children[chosen].focus();
-    else $('diffs').children[diff].focus({preventScroll:true});
+    else $('homeBtn').focus({preventScroll:true});
   }
 
   $('enterBtn').addEventListener('click', ()=>openSetup(false));
@@ -1659,16 +1615,8 @@
     $('enterBtn').focus();
   });
   $('rankBtn').addEventListener('click', ()=>{
-    $('rankList').replaceChildren();
-    const order = DIFF.map((_, i) => i).sort((a,b)=>cleared[b]-cleared[a] || b-a);
-    for(const i of order){
-      const row = document.createElement('li');
-      const count = document.createElement('strong');
-      count.textContent = `${cleared[i]} / ${STAGE_COUNT}`;
-      row.append(DIFF[i].name, count);
-      $('rankList').appendChild(row);
-    }
-    $('dialogTitle').textContent = '랭킹';
+    $('bestStage').textContent = `${campaign.best} / ${STAGE_COUNT}`;
+    $('dialogTitle').textContent = '도전 기록';
     $('rankPanel').classList.remove('hide');
     $('settingsPanel').classList.add('hide');
     $('titleDialog').showModal();
@@ -1686,10 +1634,7 @@
   });
 
   $('startBtn').addEventListener('click', start);
-  $('nextBtn').addEventListener('click', ()=>{
-    stageNumber = nextStage;
-    start();
-  });
+  $('nextBtn').addEventListener('click', start);
   $('retryBtn').addEventListener('click', ()=>{
     $('over').classList.add('hide');
     $('pick').classList.remove('hide');
@@ -1710,7 +1655,7 @@
       '6. 4골부터 불덩이가 떨어집니다. 8 스테이지부터는 3골째에 시작돼요. 두 개가 동시에 올 때 맞으면 5초간 느려집니다.\n' +
       '7. 가끔 천둥이 치면 수비 중인 선수가 잠깐 작아집니다.\n' +
       '8. 첫 선방으로 수호장갑을 해금합니다. 게이지가 100%일 때 상대 슛이 날아오는 중에 누르면 1초간 선방 범위가 넓어집니다.\n' +
-      '9. 먼저 5골을 넣거나 60초 뒤 앞서면 승리. 동점이면 20초 동안 다음 골이 승부를 가릅니다. 승리하면 다음 경기장이 열립니다.';
+      '9. 30초 뒤 점수가 앞서면 다음 경기장으로 갑니다. 지면 이번 도전이 끝나고, 비기면 같은 경기장에서 재경기합니다.';
     $('over').classList.remove('hide');
   });
 
