@@ -131,11 +131,14 @@
   .turnbadge.me{color:var(--accent);border-color:rgba(94,224,122,.45)}
   .turnbadge.them{color:var(--danger);border-color:rgba(255,93,108,.45)}
 
-  .specialbar{position:absolute;left:0;right:0;bottom:6px;z-index:7;display:flex;justify-content:center;gap:8px;
-    padding:0 12px;pointer-events:none}
+  .match-effects{position:absolute;top:108px;right:9px;z-index:8;pointer-events:none;padding:5px 8px;
+    background:#09231de8;border:1px solid #83bda378;border-radius:8px;color:#f7e8a9;font-size:11px;font-weight:800}
+  .match-effects:empty{display:none}
+  .specialbar{position:absolute;left:0;right:0;bottom:6px;z-index:7;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;
+    padding:0 8px;pointer-events:none}
   .spbtn{pointer-events:auto;border:2px solid rgba(255,255,255,.18);border-radius:14px;
-    background:rgba(9,20,14,.86);color:var(--ink);font:inherit;font-weight:800;font-size:12px;
-    padding:10px 12px;min-width:78px;cursor:pointer;line-height:1.25;text-align:center;
+    background:rgba(9,20,14,.86);color:var(--ink);font:inherit;font-weight:800;font-size:clamp(10px,2.8vw,12px);
+    padding:7px 2px;min-width:0;min-height:44px;cursor:pointer;line-height:1.25;text-align:center;
     transition:transform .08s,border-color .15s,opacity .2s}
   .spbtn:active{transform:scale(.95)}
   .spbtn.on{border-color:#ffd166;background:rgba(60,48,10,.92);box-shadow:0 0 0 3px rgba(255,209,102,.18)}
@@ -222,6 +225,7 @@
   </div>
   <div class="turnbadge hide" id="turnBadge">내 공</div>
   <div class="gaugewrap hide" id="gaugewrap"><i id="gaugefill"></i></div>
+  <div class="match-effects" id="matchEffects"></div>
   <div class="specialbar hide" id="specialbar"></div>
   <div class="toast" id="toast"></div>
   <div class="hint hide" id="hint">위로 튕겨 슛</div>
@@ -322,6 +326,7 @@
   let stageNumber = Math.min(STAGE_COUNT, cleared[diff] + 1);
   let nextStage = stageNumber;
   let turnTimer;
+  let toastTimer;
   const opponentSchedules = new Map();
 
   function stageOpponent(){
@@ -435,6 +440,9 @@
   const FIREBALL_GOALS = 4;
   const FIREBALL_FALL_TIME = 0.68;
   const FIREBALL_HIT_TIME = 0.55;
+  const OVERHEAT_TIME = 5;
+  const SHRINK_TIME = 3.4;
+  const THUNDER_FLASH_TIME = 0.32;
   const BLOCKER_FOOT = OPP_FOOT + 94;
 
   const G = {
@@ -442,15 +450,15 @@
     time:60, myScore:0, oppScore:0, myShots:0, oppShots:0, saves:0,
     phase:'mine',
     ball:{x:W/2, y:BALL_Y, sx:0, sy:0, tx:0, ty:0, arc:0, t:0, dur:1, live:false, spin:0, r:BALL_RADIUS},
-    me:{x:W/2, tx:W/2, w:74, step:0, motion:0, kick:0},
-    opp:{x:W/2, dir:1, speed:0, step:0, motion:0, kick:0},
+    me:{x:W/2, tx:W/2, vx:0, w:74, step:0, motion:0, kick:0, size:1, shrink:0},
+    opp:{x:W/2, patrol:0, speed:0, step:0, motion:0, kick:0, size:1, shrink:0},
     blocker:{x:W/2},
     rebound:null,
-    fireball:null, fireSlow:0, fireImpact:null,
+    fireball:null, fireSlow:0, fireFlash:0, fireImpact:null, thunder:null,
     trail:[], particles:[], shake:0, lastT:0, aiDelay:0,
     // 특수 슛
     gauge:0, gaugeMax:100, selected:null,
-    specials:{power:false, curve:false, freeze:false},
+    specials:{},
     keeperFrozen:0, nearMiss:0,
     goldZoneX:TOP.cx
   };
@@ -459,7 +467,8 @@
   const SPECIALS = [
     {id:'power',  name:'파워슛', hint:'골키퍼를 밀어냄', unlock:1, icon:'💥'},
     {id:'curve',  name:'바나나킥', hint:'휘어져 들어감', unlock:2, icon:'🌀'},
-    {id:'freeze', name:'얼음 슛', hint:'골키퍼 정지', unlock:3, icon:'❄️'}
+    {id:'freeze', name:'얼음 슛', hint:'골키퍼 정지', unlock:3, icon:'❄️'},
+    {id:'penguin', name:'황제펭귄', hint:'펭귄과 함께 지그재그로 수비수 돌파', unlock:4, icon:'🐧'}
   ];
 
   const DIFF = [
@@ -476,21 +485,31 @@
     return G.myScore >= BLOCKER_GOALS || (stageNumber >= 5 && G.myScore >= 2);
   }
 
+  function mySaveReach(){
+    return (G.me.w/2 + 5 + PLAYERS[chosen].reach) * G.me.size;
+  }
+
   function resetMatch(){
     clearTimeout(turnTimer);
+    clearTimeout(toastTimer);
+    $('toast').className = 'toast';
     G.time = 60; G.myScore = 0; G.oppScore = 0;
     G.myShots = 0; G.oppShots = 0; G.saves = 0;
     G.over = false; G.sudden = false; G.suddenTime = 20;
     G.particles = []; G.trail = []; G.shake = 0;
-    G.me.x = W/2; G.me.tx = W/2;
-    G.opp.x = W/2; G.opp.dir = 1;
+    G.me.x = W/2; G.me.tx = W/2; G.me.vx = 0;
+    G.opp.x = W/2; G.opp.patrol = 0;
     G.opp.speed = (DIFF[diff].oppSpeed + (stageNumber - 1)*0.13) * oppPlayer().speed;
-    for(const player of [G.me, G.opp]) player.step = player.motion = player.kick = 0;
+    for(const player of [G.me, G.opp]){
+      player.step = player.motion = player.kick = player.shrink = 0;
+      player.size = 1;
+    }
     G.gauge = 0; G.selected = null;
-    G.specials = {power:false, curve:false, freeze:false};
+    G.specials = {};
     G.keeperFrozen = 0; G.nearMiss = 0;
-    G.fireSlow = 0;
-    G.fireImpact = null;
+    G.fireSlow = G.fireFlash = 0;
+    G.fireImpact = G.thunder = null;
+    $('matchEffects').textContent = '';
     buildSpecialBar();
     giveBall('me');
     updateScore();
@@ -499,11 +518,12 @@
   function giveBall(who){
     const b = G.ball;
     b.live = false; b.t = 0; b.spin = 0;
+    b.special = null; b.curveAmp = 0;
     b.r = BALL_SIZES[Math.floor(Math.random() * BALL_SIZES.length)];
     G.rebound = null;
     G.fireball = null;
     G.trail = [];
-    G.me.tx = G.me.x;
+    G.me.tx = G.me.x; G.me.vx = 0;
     if(who === 'me'){
       G.phase = 'mine';
       G.goldZoneX = TOP.cx + (G.myShots % 2 === 0 ? -72 : 72);
@@ -556,7 +576,7 @@
       b.classList.toggle('on', G.selected === sp.id);
       b.innerHTML = sp.icon + ' ' + sp.name + '<small>' +
         (!unlocked ? ('골 ' + sp.unlock + '개 해금') :
-          G.selected === sp.id ? '선택됨 · 위로 튕겨 슛' :
+          G.selected === sp.id ? '선택됨 · 슛!' :
           ready ? '눌러서 선택' : '충전 ' + Math.floor(G.gauge) + '%') +
         '</small>';
     });
@@ -642,7 +662,7 @@
     const b = G.ball;
     G.myShots++;
     G.me.kick = 0.32;
-    const sp = G.selected;          // null | power | curve | freeze
+    const sp = G.selected;
     b.sx = b.x; b.sy = b.y;
     const spread = TOP.w/2 - 22;
     let aimN = Math.max(-1, Math.min(1, nx*1.6));
@@ -664,12 +684,17 @@
     } else if(sp === 'freeze'){
       G.keeperFrozen = 2.2;        // 상대 골키퍼 정지
       b.dur = 0.6;
+    } else if(sp === 'penguin'){
+      b.arc = 48;
+      b.dur = 0.69;
+      b.curveAmp = (aimN >= 0 ? -1 : 1) * 68;
     }
 
     if(sp){ G.gauge = 0; G.selected = null; refreshSpecialBar(); refreshGauge(); }
     G.phase = 'flyingUp';
     setBadge(sp ? (SPECIALS.find(x=>x.id===sp).name + '!') : '슛!', 'me');
     setHint('');
+    maybeThunder(G.opp, OPP_FOOT);
   }
 
   function aiShoot(){
@@ -696,10 +721,13 @@
     b.t = 0; b.live = true; b.spin = (tx > b.sx ? 1 : -1)*4;
     G.phase = 'flyingDown';
     if(G.myScore >= FIREBALL_GOALS || (stageNumber >= 8 && G.myScore >= 3)){
-      G.fireball = {x:G.me.x, t:0};
+      const spots = [G.me.x];
+      if(Math.random() < 0.36) spots.push(G.me.x + (G.me.x < BOT.cx ? 1 : -1) * 96);
+      G.fireball = {spots, t:0};
     }
     setBadge('막아야 해요', 'them');
     setHint('좌우로 끌어서 막으세요');
+    maybeThunder(G.me, MY_FOOT);
   }
 
   // ---------- 효과음 ----------
@@ -721,6 +749,10 @@
         {from:523.25, to:523.25, delay:0, duration:0.12, volume:0.1},
         {from:659.25, to:659.25, delay:0.07, duration:0.13, volume:0.09},
         {from:783.99, to:783.99, delay:0.14, duration:0.23, volume:0.1}
+      ]
+      : event === 'thunder' ? [
+        {from:102, to:34, delay:0, duration:0.28, volume:0.17},
+        {from:480, to:82, delay:0, duration:0.09, volume:0.08}
       ]
       : [
         {from:190, to:58, delay:0, duration:0.16, volume:0.19},
@@ -798,7 +830,7 @@
   function resolveDown(saved = false){
     const b = G.ball;
     const result = goalResult(b, BOT);
-    const margin = Math.abs(b.x - G.me.x) - (G.me.w/2 + 5 + PLAYERS[chosen].reach);
+    const margin = Math.abs(b.x - G.me.x) - mySaveReach();
 
     if(saved){
       playMatchSound('save');
@@ -861,6 +893,7 @@
     $('turnBadge').classList.add('hide');
     $('hint').classList.add('hide');
     $('gaugewrap').classList.add('hide');
+    $('matchEffects').textContent = '';
     $('specialbar').classList.add('hide');
     const lastStage = win && stageNumber === STAGE_COUNT;
     if(win && stageNumber > cleared[diff]){
@@ -883,8 +916,9 @@
   }
 
   function showToast(t,c){
+    clearTimeout(toastTimer);
     const e = $('toast'); e.textContent = t; e.className = 'toast on '+c;
-    setTimeout(()=>{ e.className = 'toast '+c; }, 620);
+    toastTimer = setTimeout(()=>{ e.className = 'toast '+c; }, 620);
   }
   function burst(x,y,color,n){
     for(let i=0;i<n;i++){
@@ -1135,6 +1169,7 @@
   function drawSprite(sprite, x, footY, h, flip, player){
     const img = sprites[sprite];
     if(!img || !img.complete || !img.naturalWidth) return;
+    h *= player.size ?? 1;
     const ratio = img.naturalWidth / img.naturalHeight;
     const w = h * ratio;
     ctx.save();
@@ -1149,20 +1184,20 @@
       ctx.rotate(save.side * 0.85 * pose);
     } else if(player === G.me || player === G.opp){
       const profile = player === G.me ? PLAYERS[chosen] : oppPlayer();
-      const step = Math.abs(Math.sin(player.step));
+      const step = (1 - Math.cos(player.step*2)) / 2;
       const kick = Math.sin(Math.PI * player.kick / 0.32);
       ctx.translate(0, -step * Math.abs(player.motion) * profile.lift - kick * 14);
-      ctx.rotate(player.motion * (0.1 + step * 0.075) + (flip ? -1 : 1) * kick * 0.23);
+      ctx.rotate(player.motion * (0.075 + step * 0.05) + (flip ? -1 : 1) * kick * 0.23);
     }
     if(flip) ctx.scale(-1,1);
     ctx.imageSmoothingEnabled = false;
     let art = cleanSprite(sprite, img);
-    if(player === G.me && G.fireSlow > 0){
+    if(player === G.me && G.fireFlash > 0){
       tintCanvas.width = img.naturalWidth;
       tintCanvas.height = img.naturalHeight;
       tint.drawImage(art, 0, 0);
       tint.globalCompositeOperation = 'source-atop';
-      tint.fillStyle = `rgba(255,72,55,${0.46 * G.fireSlow / FIREBALL_HIT_TIME})`;
+      tint.fillStyle = `rgba(255,72,55,${0.46 * G.fireFlash / FIREBALL_HIT_TIME})`;
       tint.fillRect(0, 0, tintCanvas.width, tintCanvas.height);
       art = tintCanvas;
     }
@@ -1174,6 +1209,7 @@
   function drawBall(){
     const b = G.ball;
     const r = b.r;
+    if(b.live && b.special === 'penguin') drawPenguinEscort(b);
     ctx.save();
     // 그림자
     ctx.fillStyle = 'rgba(0,0,0,.3)';
@@ -1202,9 +1238,30 @@
 
     G.trail.forEach((t,i)=>{
       const a = (i/G.trail.length)*0.3;
-      ctx.fillStyle = 'rgba(255,255,255,'+a+')';
+      ctx.fillStyle = b.special === 'penguin' ? `rgba(140,231,255,${a*2})` : `rgba(255,255,255,${a})`;
       ctx.beginPath(); ctx.arc(t.x, t.y, 6*(1-Math.abs(t.p-0.5)*0.4), 0, Math.PI*2); ctx.fill();
     });
+  }
+
+  function drawPenguinEscort(ball){
+    for(const side of [-1,1]){
+      ctx.save();
+      const flap = Math.sin(ball.t*24 + side) * 5;
+      ctx.translate(ball.x + side*(ball.r+18), ball.y + 12 + flap);
+      ctx.rotate(side*0.23);
+      ctx.fillStyle = '#142f52';
+      ctx.beginPath(); ctx.ellipse(0, 0, 11, 16, 0, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#e9f9ff';
+      ctx.beginPath(); ctx.ellipse(0, 4, 7, 9, 0, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#ffbc4c';
+      ctx.fillRect(-3,-7,6,4);
+      ctx.fillRect(-9,12,7,4);
+      ctx.fillRect(2,12,7,4);
+      ctx.fillStyle = '#f1faff';
+      ctx.fillRect(-6,-10,3,3);
+      ctx.fillRect(3,-10,3,3);
+      ctx.restore();
+    }
   }
 
   function drawBallPanel(x, y, radius, angle){
@@ -1241,46 +1298,115 @@
     ctx.globalAlpha = 1;
   }
 
-  function drawFireball(){
+  function maybeThunder(player, footY){
+    if(Math.random() >= 0.19) return;
+    player.shrink = SHRINK_TIME;
+    G.thunder = {x:player.x, y:footY, t:0};
+    playMatchSound('thunder');
+  }
+
+  function updateHazards(dt){
+    G.fireSlow = Math.max(0, G.fireSlow - dt);
+    G.fireFlash = Math.max(0, G.fireFlash - dt);
+    for(const player of [G.me, G.opp]){
+      player.shrink = Math.max(0, player.shrink - dt);
+      const size = player.shrink > 0 ? 0.62 : 1;
+      player.size += (size - player.size) * -Math.expm1(-18*dt);
+    }
+    if(G.thunder){
+      G.thunder.t += dt;
+      if(G.thunder.t >= THUNDER_FLASH_TIME) G.thunder = null;
+    }
+    if(G.fireImpact){
+      G.fireImpact.t += dt;
+      if(G.fireImpact.t >= 0.36) G.fireImpact = null;
+    }
+    if(G.fireball){
+      const fire = G.fireball;
+      fire.t += dt;
+      if(fire.t >= FIREBALL_FALL_TIME){
+        G.fireImpact = {spots:fire.spots, t:0};
+        for(const x of fire.spots) burst(x, MY_FOOT, '#ff793f', 22);
+        if(fire.spots.some(x => Math.abs(x - G.me.x) < 43)){
+          const double = fire.spots.length === 2;
+          G.fireSlow = Math.max(G.fireSlow, double ? OVERHEAT_TIME : FIREBALL_HIT_TIME);
+          G.fireFlash = FIREBALL_HIT_TIME;
+          showToast(double ? '과열! 5초간 이동 저하' : '불덩이 적중! 이동 저하','lose');
+        }
+        G.fireball = null;
+      }
+    }
+    const effects = [];
+    if(G.fireSlow > 0) effects.push(`🔥 이동 저하 ${Math.ceil(G.fireSlow)}초`);
+    if(G.me.shrink > 0) effects.push(`⚡ 내 선수 축소 ${Math.ceil(G.me.shrink)}초`);
+    if(G.opp.shrink > 0) effects.push(`⚡ 상대 축소 ${Math.ceil(G.opp.shrink)}초`);
+    const status = effects.join(' · ');
+    if($('matchEffects').textContent !== status) $('matchEffects').textContent = status;
+  }
+
+  function drawHazards(){
     const impact = G.fireImpact;
     if(impact){
       const p = Math.min(impact.t / 0.36, 1);
       ctx.save();
       ctx.strokeStyle = `rgba(255,144,55,${0.85*(1-p)})`;
       ctx.lineWidth = 4*(1-p) + 1;
-      ctx.beginPath(); ctx.ellipse(impact.x, MY_FOOT, 18 + 56*p, 5 + 15*p, 0, 0, Math.PI*2); ctx.stroke();
+      for(const x of impact.spots){
+        ctx.beginPath(); ctx.ellipse(x, MY_FOOT, 18 + 56*p, 5 + 15*p, 0, 0, Math.PI*2); ctx.stroke();
+      }
+      ctx.restore();
+    }
+    const strike = G.thunder;
+    if(strike){
+      ctx.save();
+      const {x,y,t} = strike;
+      ctx.globalAlpha = 1 - t / THUNDER_FLASH_TIME;
+      ctx.shadowColor = '#abdcff';
+      ctx.shadowBlur = 17;
+      ctx.strokeStyle = '#eaf6ff';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(x+36, 0);
+      ctx.lineTo(x-22, y*0.36);
+      ctx.lineTo(x+20, y*0.55);
+      ctx.lineTo(x-14, y*0.76);
+      ctx.lineTo(x, y);
+      ctx.stroke();
       ctx.restore();
     }
     const fire = G.fireball;
-    if(!fire) return;
-    const progress = Math.min(fire.t / FIREBALL_FALL_TIME, 1);
+    if(fire) for(const x of fire.spots) drawFireball(x, fire.t);
+  }
+
+  function drawFireball(landingX, age){
+    const progress = Math.min(age / FIREBALL_FALL_TIME, 1);
     const y = MY_FOOT - 340 * (1 - progress ** 2);
     ctx.save();
     ctx.fillStyle = `rgba(255,91,31,${0.18 + progress*0.42})`;
-    ctx.beginPath(); ctx.ellipse(fire.x, MY_FOOT, 33, 10, 0, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(landingX, MY_FOOT, 33, 10, 0, 0, Math.PI*2); ctx.fill();
     const tail = 55 + 55*progress;
     const heat = ctx.createLinearGradient(0, y-tail, 0, y);
     heat.addColorStop(0, 'rgba(255,64,22,0)');
     heat.addColorStop(0.6, 'rgba(255,87,22,.55)');
     heat.addColorStop(1, '#ffca5a');
     ctx.fillStyle = heat;
-    ctx.beginPath(); ctx.ellipse(fire.x, y-tail/2, 17, tail/2, 0, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(landingX, y-tail/2, 17, tail/2, 0, 0, Math.PI*2); ctx.fill();
     for(let i=0;i<8;i++){
       const t = (progress*2 + i/8) % 1;
-      const x = fire.x + Math.sin(i*2.5 + progress*8) * (8 + 25*t);
+      const x = landingX + Math.sin(i*2.5 + progress*8) * (8 + 25*t);
       ctx.fillStyle = `rgba(255,${140 + i*12},55,${1-t})`;
       ctx.fillRect(x, y - 12 - t*tail, 4 - t*2, 5 - t*2);
     }
     ctx.font = '46px "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('🔥', fire.x, y-12);
+    ctx.fillText('🔥', landingX, y-12);
     ctx.restore();
   }
 
   function animateMovement(player, dx, stride, dt){
     player.step += Math.abs(dx)/stride;
-    player.motion += (Math.max(-1, Math.min(1, dx / (dt*100 || 1))) - player.motion) * Math.min(1, dt*14);
+    player.motion += (Math.max(-1, Math.min(1, dx / (dt*100 || 1))) - player.motion) * -Math.expm1(-14*dt);
     player.kick = Math.max(0, player.kick - dt);
   }
 
@@ -1307,27 +1433,35 @@
       }
     }
 
-    // 내 캐릭터: 목표를 향해 제한 속도로 이동
+    updateHazards(dt);
+
+    // 이동 목표에 가까워질수록 감속하고, 방향을 바꿀 때는 속도를 서서히 반전한다.
     {
       const profile = PLAYERS[chosen];
-      const speed = (G.phase === 'flyingDown' ? 460 : 900) * profile.speed;
-      const spd = speed * (G.fireSlow > 0 ? 0.35 : 1) * dt;
-      const d = G.me.tx - G.me.x;
-      const oldX = G.me.x;
-      if(Math.abs(d) <= spd) G.me.x = G.me.tx;
-      else G.me.x += Math.sign(d) * spd;
-      animateMovement(G.me, G.me.x - oldX, profile.stride, dt);
+      const m = G.me;
+      const speed = (G.phase === 'flyingDown' ? 460 : 900) * profile.speed * (G.fireSlow > 0 ? 0.48 : 1);
+      const oldX = m.x;
+      const desired = Math.max(-speed, Math.min(speed, (m.tx - oldX)*16));
+      m.vx += (desired - m.vx) * -Math.expm1(-21*dt);
+      const limit = (BOT.w - m.w)/2;
+      m.x = Math.max(BOT.cx-limit, Math.min(BOT.cx+limit, oldX + m.vx*dt));
+      if((m.tx-oldX)*(m.tx-m.x) <= 0 || Math.abs(m.tx-m.x) < 0.08){
+        m.x = m.tx;
+        m.vx = 0;
+      }
+      animateMovement(m, m.x - oldX, profile.stride, dt);
       if(G.phase === 'mine' && !G.ball.live){ G.ball.x = G.me.x; G.ball.y = BALL_Y; }
     }
 
     // 상대 캐릭터 좌우 이동 (얼음 슛이면 잠시 정지)
     const o = G.opp;
     const oldOppX = o.x;
-    if(G.keeperFrozen > 0){ G.keeperFrozen -= dt; }
-    else { o.x += o.dir * o.speed * dt * 60; }
     const olim = TOP.w/2 - 30;
-    if(o.x < TOP.cx - olim){ o.x = TOP.cx - olim; o.dir = 1; }
-    if(o.x > TOP.cx + olim){ o.x = TOP.cx + olim; o.dir = -1; }
+    if(G.keeperFrozen > 0) G.keeperFrozen = Math.max(0,G.keeperFrozen-dt);
+    else {
+      o.patrol += o.speed * 81 * dt / olim;
+      o.x = TOP.cx + Math.sin(o.patrol)*olim;
+    }
     animateMovement(o, o.x - oldOppX, oppPlayer().stride, dt);
     G.blocker.x = TOP.cx - (o.x - TOP.cx) * 0.9;
 
@@ -1337,47 +1471,33 @@
       if(G.aiDelay <= 0) aiShoot();
     }
 
-    G.fireSlow = Math.max(0, G.fireSlow - dt);
-    if(G.fireImpact){
-      G.fireImpact.t += dt;
-      if(G.fireImpact.t >= 0.36) G.fireImpact = null;
-    }
-    if(G.fireball){
-      const fire = G.fireball;
-      fire.t += dt;
-      if(fire.t >= FIREBALL_FALL_TIME){
-        G.fireImpact = {x:fire.x, t:0};
-        burst(fire.x, MY_FOOT, '#ff793f', 28);
-        if(Math.abs(fire.x - G.me.x) < 43){
-          G.fireSlow = FIREBALL_HIT_TIME;
-          showToast('불덩이 적중! 이동 저하','lose');
-        }
-        G.fireball = null;
-      }
-    }
-
     const b = G.ball;
     if(b.live){
       const prevY = b.y;
       b.t += dt;
       const p = Math.min(b.t/b.dur, 1);
       const bend = Math.sin(p*Math.PI);
-      const curve = (b.curveAmp || 0) * (G.phase === 'flyingDown' ? bend * p * 1.65 : bend);
+      const sweep = b.special === 'penguin' ? Math.sin(p*Math.PI*2) :
+        G.phase === 'flyingDown' ? bend * p * 1.65 : bend;
+      const curve = (b.curveAmp || 0) * sweep;
       b.x = b.sx + (b.tx-b.sx)*p + curve;
       b.y = b.sy + (b.ty-b.sy)*p - Math.sin(p*Math.PI)*b.arc;
       b.spin += dt * 9 * (b.tx > b.sx ? 1 : -1);
       G.trail.push({x:b.x, y:b.y, p});
       if(G.trail.length > 16) G.trail.shift();
 
-      const keeperHalf = DIFF[diff].blockW/2 * (b.special === 'power' ? 0.45 : 1);
-      if(G.phase === 'flyingUp' && hasBlocker() && b.special !== 'power' &&
+      const keeperHalf = DIFF[diff].blockW/2 * o.size * (b.special === 'power' ? 0.45 : 1);
+      const keeperLine = OPP_FOOT - 28*o.size;
+      const myLine = MY_FOOT - 36*G.me.size;
+      const bypassBlocker = b.special === 'power' || b.special === 'penguin';
+      if(G.phase === 'flyingUp' && hasBlocker() && !bypassBlocker &&
          prevY > BLOCKER_FOOT - 24 && b.y <= BLOCKER_FOOT - 24 && Math.abs(b.x - G.blocker.x) < 27){
         resolveUp(G.blocker);
-      } else if(G.phase === 'flyingUp' && prevY > OPP_FOOT - 28 && b.y <= OPP_FOOT - 28 &&
+      } else if(G.phase === 'flyingUp' && prevY > keeperLine && b.y <= keeperLine &&
                 Math.abs(b.x - o.x) < keeperHalf){
         resolveUp(o);
-      } else if(G.phase === 'flyingDown' && prevY < MY_FOOT - 36 && b.y >= MY_FOOT - 36 &&
-                Math.abs(b.x - G.me.x) < G.me.w/2 + 5 + PLAYERS[chosen].reach){
+      } else if(G.phase === 'flyingDown' && prevY < myLine && b.y >= myLine &&
+                Math.abs(b.x - G.me.x) < mySaveReach()){
         resolveDown(true);
       } else if(p >= 1){
         if(G.phase === 'flyingUp') resolveUp();
@@ -1420,7 +1540,7 @@
     // 내 캐릭터
     drawSprite(PLAYERS[chosen].img, G.me.x, MY_FOOT, MY_H, false, G.me);
 
-    drawFireball();
+    drawHazards();
     drawBall();
     if(G.phase === 'mine') drawAim();
     drawParticles();
@@ -1509,9 +1629,10 @@
       '2. 화면을 좌우로 끌면 내 선수가 따라 움직입니다. 상대 슛을 몸으로 막으세요.\n' +
       '3. 황금 구역에 골을 넣으면 특수슛 게이지가 가득 찹니다. 구역은 공격할 때마다 좌우로 바뀝니다.\n' +
       '4. 공격권이 바뀔 때마다 공 크기는 무작위입니다. 공이 골대에 닿으면 튕겨 나옵니다.\n' +
-      '5. 3골부터 추가 수비수가 나옵니다. 5 스테이지부터는 2골째에 등장합니다. 파워슛으로 뚫을 수 있어요.\n' +
-      '6. 4골부터 불덩이가 떨어집니다. 8 스테이지부터는 3골째에 시작됩니다. 붉은 바닥 표시를 피하세요.\n' +
-      '7. 먼저 5골을 넣거나 60초 뒤 앞서면 승리. 동점이면 20초 동안 다음 골이 승부를 가릅니다. 승리하면 다음 경기장이 열립니다.';
+      '5. 3골부터 추가 수비수가 나옵니다. 5 스테이지부터는 2골째에 등장해요. 파워슛과 4골에 열리는 황제펭귄으로 뚫을 수 있습니다.\n' +
+      '6. 4골부터 불덩이가 떨어집니다. 8 스테이지부터는 3골째에 시작돼요. 두 개가 동시에 올 때 맞으면 5초간 느려집니다.\n' +
+      '7. 가끔 천둥이 치면 수비 중인 선수가 잠깐 작아집니다.\n' +
+      '8. 먼저 5골을 넣거나 60초 뒤 앞서면 승리. 동점이면 20초 동안 다음 골이 승부를 가릅니다. 승리하면 다음 경기장이 열립니다.';
     $('over').classList.remove('hide');
   });
 
