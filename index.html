@@ -39,9 +39,12 @@
   .dbtn{padding:13px 8px;border-radius:12px;border:2px solid var(--line);background:#111c15;
     color:var(--dim);font:inherit;font-weight:700;font-size:13px;cursor:pointer}
   .dbtn.on{border-color:var(--accent);color:var(--ink);background:#16241b}
-  .stage-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}
-  .stage-grid .dbtn{padding:9px 2px}
-  .stage-grid button:disabled{opacity:.38;cursor:default}
+  .venue-card{display:flex;align-items:center;gap:13px;margin-top:12px;padding:9px;
+    border:1px solid var(--line);border-left:3px solid var(--venue-color,var(--accent));
+    border-radius:12px;background:#111c18}
+  .venue-card canvas{width:92px;height:60px;flex:none;border-radius:6px}
+  .venue-progress{display:block;margin-bottom:4px;color:var(--dim);font-size:11px}
+  .venue-name{display:block;color:var(--ink);font-size:17px;font-weight:850}
   button{font:inherit;font-weight:800;border:0;border-radius:14px;padding:16px 20px;width:100%;
     background:var(--accent);color:#0c2416;cursor:pointer;transition:transform .08s,filter .15s}
   button:active{transform:scale(.975);filter:brightness(.95)}
@@ -56,6 +59,8 @@
   .sb span{font-size:10.5px;color:var(--dim);letter-spacing:.05em}
   .clock{font-size:17px;font-weight:800;font-variant-numeric:tabular-nums;min-width:44px;text-align:center}
   .clock.warn{color:var(--danger)}
+  .match-venue{position:absolute;top:48px;left:0;right:0;text-align:center;
+    color:#f6f6f3;font-size:10px;font-weight:750;text-shadow:0 1px 4px #000,0 1px 6px #000}
 
   .toast{position:absolute;left:0;right:0;top:44%;text-align:center;z-index:8;pointer-events:none;
     font-size:36px;font-weight:900;letter-spacing:-.03em;opacity:0;transform:scale(.8);
@@ -111,8 +116,13 @@
       <button class="dbtn on" data-d="1">보통</button>
       <button class="dbtn" data-d="2">독함</button>
     </div>
-    <div class="label" id="stageLabel">스테이지</div>
-    <div class="stage-grid" id="stageGrid" role="group" aria-labelledby="stageLabel"></div>
+    <div class="venue-card" id="venueCard" aria-live="polite">
+      <canvas id="venuePreview" width="184" height="120" aria-hidden="true"></canvas>
+      <div>
+        <span class="venue-progress" id="venueProgress"></span>
+        <strong class="venue-name" id="venueName"></strong>
+      </div>
+    </div>
     <div class="label">내 선수</div>
     <div class="grid" id="grid"></div>
     <div class="label">상대 선수</div>
@@ -128,6 +138,7 @@
     <div class="sb"><span>나</span><b id="myScore">0</b></div>
     <div class="clock" id="clock">60</div>
     <div class="sb"><b id="oppScore">0</b><span>상대</span></div>
+    <div class="match-venue" id="matchVenue"></div>
   </div>
   <div class="turnbadge hide" id="turnBadge">내 공</div>
   <div class="gaugewrap hide" id="gaugewrap"><i id="gaugefill"></i></div>
@@ -147,7 +158,7 @@
     <p class="sub center" id="ovMsg"></p>
     <div class="spacer"></div>
     <button id="nextBtn">한 판 더</button>
-    <button class="ghost" id="retryBtn">스테이지 선택</button>
+    <button class="ghost" id="retryBtn">선수·난이도 설정</button>
   </div>
 
 </div></div>
@@ -182,7 +193,29 @@
   function oppPlayer(){ return PLAYERS[oppIdx]; }
 
   let chosen = 0, diff = 1;
-  const STAGE_COUNT = 10;
+  const VENUES = [
+    {name:'맨유 경기장', sign:'OLD TRAFFORD', accent:'#ef5462', trim:'#ffd787', stand:'#672531', frame:'#4b2732',
+      sky:'#171c29', pitch:'#235c3d', roof:'truss', tiers:3},
+    {name:'레알 마드리드 경기장', sign:'SANTIAGO BERNABÉU', accent:'#e8edf9', trim:'#a99bec', stand:'#5b647b', frame:'#333b53',
+      sky:'#22283f', pitch:'#2c6546', roof:'bands', tiers:4},
+    {name:'토트넘 경기장', sign:'TOTTENHAM HOTSPUR STADIUM', accent:'#a5c6f7', trim:'#e6efff', stand:'#263f73', frame:'#192844',
+      sky:'#151f37', pitch:'#205948', roof:'fins', tiers:2},
+    {name:'첼시 경기장', sign:'STAMFORD BRIDGE', accent:'#639aff', trim:'#d7e8ff', stand:'#233f8f', frame:'#243355',
+      sky:'#162446', pitch:'#285b43', roof:'towers', tiers:3},
+    {name:'아스날 경기장', sign:'EMIRATES STADIUM', accent:'#ff697a', trim:'#f3eee9', stand:'#922c43', frame:'#552d3a',
+      sky:'#302332', pitch:'#396342', roof:'oval', tiers:3},
+    {name:'월드컵경기장', sign:'SEOUL WORLD CUP STADIUM', accent:'#fff1cd', trim:'#fc7268', stand:'#486c6a', frame:'#36445a',
+      sky:'#273d55', pitch:'#2c6650', roof:'peaks', tiers:2},
+    {name:'맨시티 경기장', sign:'ETIHAD STADIUM', accent:'#8edaff', trim:'#f5fdff', stand:'#32678c', frame:'#253e57',
+      sky:'#253d59', pitch:'#225d51', roof:'masts', tiers:3},
+    {name:'리버풀 경기장', sign:'ANFIELD', accent:'#f26773', trim:'#f8dcc0', stand:'#752233', frame:'#592b36',
+      sky:'#251a28', pitch:'#325c3b', roof:'kop', tiers:4},
+    {name:'한옥마을', sign:'한옥마을', accent:'#ffd28f', trim:'#f8ead5', stand:'#784a34', frame:'#3e4d42',
+      sky:'#4b675d', pitch:'#636346', setting:'village'},
+    {name:'명동', sign:'명동', accent:'#ff81bc', trim:'#88e5ff', stand:'#533e68', frame:'#24263f',
+      sky:'#16182e', pitch:'#39415a', setting:'street'}
+  ];
+  const STAGE_COUNT = VENUES.length;
   const PROGRESS_KEY = 'headshoot.stageProgress';
   let cleared = [0, 0, 0];
   try {
@@ -195,24 +228,16 @@
   let nextStage = stageNumber;
   let turnTimer;
 
-  function showStages(){
-    $('stageLabel').textContent = `스테이지 · ${cleared[diff]}/${STAGE_COUNT} 클리어`;
-    $('startBtn').textContent = `${stageNumber} 스테이지 킥오프`;
-    $('stageGrid').replaceChildren();
-    for(let number = 1; number <= STAGE_COUNT; number++){
-      const button = document.createElement('button');
-      button.className = 'dbtn' + (number === stageNumber ? ' on' : '');
-      button.textContent = number <= cleared[diff] ? `${number} ✓` : number;
-      button.disabled = number > cleared[diff] + 1;
-      button.setAttribute('aria-label', `${number} 스테이지`);
-      button.setAttribute('aria-pressed', number === stageNumber);
-      button.addEventListener('click', ()=>{
-        stageNumber = number;
-        showStages();
-        $('stageGrid').children[number - 1].focus();
-      });
-      $('stageGrid').appendChild(button);
-    }
+  function showCurrentVenue(){
+    stageNumber = Math.min(STAGE_COUNT, cleared[diff] + 1);
+    const venue = VENUES[stageNumber - 1];
+    const complete = cleared[diff] === STAGE_COUNT;
+    $('venueProgress').textContent = complete ? '10개 스테이지 완료' : `스테이지 ${stageNumber}/${STAGE_COUNT}`;
+    $('venueName').textContent = venue.name;
+    $('venueCard').style.setProperty('--venue-color', venue.accent);
+    $('startBtn').textContent = complete ? '마지막 경기 다시 하기' : '킥오프';
+    const preview = $('venuePreview');
+    preview.getContext('2d').drawImage(venueBackdrop(), 0, 0, W, 340, 0, 0, preview.width, preview.height);
   }
   const grid = $('grid'), grid2 = $('grid2');
   function buildGrid(container, isMine){
@@ -239,9 +264,8 @@
   [...$('diffs').children].forEach(b=>{
     b.addEventListener('click', ()=>{
       diff = +b.dataset.d;
-      stageNumber = Math.min(STAGE_COUNT, cleared[diff] + 1);
       [...$('diffs').children].forEach(c=>c.classList.toggle('on', c===b));
-      showStages();
+      showCurrentVenue();
     });
   });
 
@@ -315,7 +339,7 @@
   ];
 
   function stageLabel(){
-    return `${DIFF[diff].name} · ${stageNumber}/${STAGE_COUNT} 스테이지`;
+    return `${stageNumber}/${STAGE_COUNT} · ${VENUES[stageNumber - 1].name}`;
   }
 
   function hasBlocker(){
@@ -685,9 +709,13 @@
 
   function checkEnd(){
     const target = DIFF[diff].target;
-    if(G.myScore >= target || G.oppScore >= target){ finish(G.myScore > G.oppScore); return true; }
+    const lead = G.myScore - G.oppScore;
+    if(G.myScore >= target || G.oppScore >= target || (G.sudden && lead !== 0)){
+      finish(lead);
+      return true;
+    }
     if(!G.sudden && G.time <= 0){
-      if(G.myScore !== G.oppScore){ finish(G.myScore > G.oppScore); return true; }
+      if(lead !== 0){ finish(lead); return true; }
       G.sudden = true; G.suddenTime = 20;
       showToast('서든데스','info');
       setHint('한 골이 승부를 가릅니다 (20초)');
@@ -695,9 +723,10 @@
     return false;
   }
 
-  function finish(win){
+  function finish(result){
     clearTimeout(turnTimer);
     G.running = false; G.over = true;
+    const win = result > 0;
     $('scoreboard').classList.add('hide');
     $('turnBadge').classList.add('hide');
     $('hint').classList.add('hide');
@@ -709,17 +738,17 @@
       try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(cleared)); } catch {}
     }
     nextStage = win && !lastStage ? stageNumber + 1 : stageNumber;
-    $('ovTitle').textContent = lastStage ? '10 스테이지 완료!' : win ? '스테이지 클리어!' : '패배';
+    $('ovTitle').textContent = lastStage ? '10 스테이지 완료!' : win ? '스테이지 클리어!' :
+      result < 0 ? '패배' : '무승부';
     $('ovBadge').textContent = stageLabel();
     $('nextBtn').classList.remove('hide');
-    $('nextBtn').textContent = lastStage ? '마지막 스테이지 다시 하기' :
-      win ? `${nextStage} 스테이지로` : '다시 도전';
+    $('nextBtn').textContent = lastStage ? '마지막 경기 다시 하기' : win ? '다음 경기' : '다시 도전';
     $('ovScore').textContent = G.myScore + ' : ' + G.oppScore;
     $('ovMyShot').textContent = G.myShots;
     $('ovSave').textContent = G.saves;
     $('ovRate').textContent = (G.myShots ? Math.round(G.myScore/G.myShots*100) : 0) + '%';
     $('ovMsg').textContent = lastStage ? `${DIFF[diff].name} 난이도의 모든 스테이지를 클리어했어요.` :
-      win ? `${nextStage} 스테이지에 도전할 수 있어요.` : '같은 스테이지에 다시 도전할 수 있어요.';
+      win ? `다음 경기장은 ${VENUES[nextStage - 1].name}입니다.` : '같은 경기장에서 다시 도전할 수 있어요.';
     $('over').classList.remove('hide');
   }
 
@@ -735,23 +764,173 @@
   }
 
   // ---------- 그리기 ----------
-  function drawField(){
-    const g = ctx.createLinearGradient(0,0,0,H);
-    g.addColorStop(0,'#123024'); g.addColorStop(.5,'#1d6b3a'); g.addColorStop(1,'#123024');
-    ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
-    for(let i=0;i<14;i++){
-      ctx.fillStyle = i%2 ? 'rgba(255,255,255,.03)' : 'rgba(0,0,0,.045)';
-      ctx.fillRect(0, i*H/14, W, H/14);
+  const backdrop = document.createElement('canvas');
+  backdrop.width = W;
+  backdrop.height = H;
+  const scenery = backdrop.getContext('2d');
+  let paintedVenue;
+
+  function sceneryRect(color, x, y, width, height){
+    scenery.fillStyle = color;
+    scenery.fillRect(x, y, width, height);
+  }
+
+  function sceneryShape(color, points){
+    scenery.fillStyle = color;
+    scenery.beginPath();
+    scenery.moveTo(...points[0]);
+    for(const point of points.slice(1)) scenery.lineTo(...point);
+    scenery.closePath();
+    scenery.fill();
+  }
+
+  function drawStands(venue){
+    sceneryRect(venue.frame, 0, 19, W, 60);
+    for(let tier = 0; tier < venue.tiers; tier++){
+      const y = 25 + tier*11;
+      sceneryRect(venue.stand, 0, y, W, 8);
+      for(let x = 8; x < W; x += 11){
+        if(x % 65 < 9) continue;
+        sceneryRect((x + tier)%3 ? venue.accent : venue.trim, x, y+2, 4, 3);
+      }
     }
-    ctx.strokeStyle = 'rgba(255,255,255,.3)'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(0,H/2); ctx.lineTo(W,H/2); ctx.stroke();
-    ctx.beginPath(); ctx.arc(W/2,H/2,80,0,Math.PI*2); ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(W/2-215, 30); ctx.lineTo(W/2-155, 300);
-    ctx.moveTo(W/2+215, 30); ctx.lineTo(W/2+155, 300);
-    ctx.moveTo(W/2-215, H-30); ctx.lineTo(W/2-155, H-300);
-    ctx.moveTo(W/2+215, H-30); ctx.lineTo(W/2+155, H-300);
-    ctx.stroke();
+    const {roof, accent, trim, frame} = venue;
+    if(roof === 'truss' || roof === 'kop'){
+      const peak = roof === 'kop' ? 2 : 10;
+      sceneryShape(frame, [[0,24],[67,peak],[452,peak],[W,24]]);
+      sceneryRect(accent, 0, 22, W, 4);
+      for(let x = 28; x < W-20; x += 25){
+        sceneryShape(trim, [[x,22],[x+10,peak+4],[x+15,peak+4],[x+5,22]]);
+      }
+    } else if(roof === 'bands'){
+      for(let i = 0; i < 3; i++){
+        const x = 9 + i*8;
+        sceneryShape(i === 1 ? trim : accent, [[x,16+i*10],[x+24,7+i*10],[W-x-24,7+i*10],[W-x,16+i*10]]);
+      }
+    } else if(roof === 'fins'){
+      sceneryShape(frame, [[0,28],[28,4],[W-28,4],[W,28]]);
+      for(let x = 22; x < W-18; x += 20){
+        sceneryShape(accent, [[x,25],[x+12,7],[x+17,7],[x+5,25]]);
+      }
+    } else if(roof === 'towers'){
+      sceneryRect(accent, 52, 19, W-104, 5);
+      for(const x of [16, W-47]){
+        sceneryRect(frame, x, 4, 31, 63);
+        for(let y = 9; y < 60; y += 9) sceneryRect(trim, x+6, y, 19, 3);
+      }
+    } else if(roof === 'oval'){
+      scenery.strokeStyle = trim;
+      scenery.lineWidth = 6;
+      scenery.beginPath(); scenery.ellipse(W/2, 37, 249, 25, 0, Math.PI, Math.PI*2); scenery.stroke();
+      sceneryRect(accent, 10, 35, W-20, 4);
+    } else {
+      const peakStep = roof === 'peaks' ? 86 : 130;
+      for(let x = 0; x < W; x += peakStep){
+        const mast = x+peakStep/2;
+        sceneryShape(roof === 'peaks' ? trim : accent, [[x,29],[mast,5],[x+peakStep,29],[mast,20]]);
+        sceneryRect(accent, mast-2, 4, 4, 44);
+      }
+    }
+    for(let side = 0; side < 2; side++){
+      scenery.save();
+      if(side){ scenery.translate(W, 0); scenery.scale(-1, 1); }
+      sceneryRect(frame, 0, 80, 43, 719);
+      for(let y = 93; y < 786; y += 34){
+        sceneryRect(venue.stand, 0, y, 36, 27);
+        for(let row = 0; row < venue.tiers; row++){
+          const x = 6 + row*7;
+          sceneryRect(row%2 ? trim : accent, x, y+4, 4, 5);
+          sceneryRect(accent, x, y+15, 4, 5);
+        }
+      }
+      sceneryRect(accent, 38, 82, 3, 715);
+      scenery.restore();
+    }
+  }
+
+  function drawHanok(x, y, width){
+    sceneryRect('#986247', x+5, y+18, width-10, 35);
+    sceneryRect('#dbc9a1', x+9, y+28, width-18, 19);
+    for(let beam = x+11; beam < x+width-8; beam += 13) sceneryRect('#59392f', beam, y+23, 3, 28);
+    sceneryShape('#273a39', [[x-5,y+26],[x+4,y+19],[x+16,y+3],[x+width-16,y+3],
+      [x+width-4,y+19],[x+width+5,y+26]]);
+    for(let tile = x+6; tile < x+width-3; tile += 7) sceneryRect('#59716b', tile, y+20, 4, 3);
+    sceneryRect('#ded3ae', x-1, y+53, width+2, 4);
+  }
+
+  function drawMyeongdongShop(x, y, width, sign, color){
+    sceneryRect('#292945', x, y, width, 70);
+    sceneryRect('#474065', x+3, y+4, width-6, 62);
+    sceneryRect('#202037', x+6, y+9, width-12, 19);
+    for(let windowX = x+8; windowX < x+width-11; windowX += 10) sceneryRect('#86b6d2', windowX, y+13, 4, 10);
+    sceneryRect(color, x+2, y+32, width-4, 16);
+    scenery.fillStyle = '#1f1733';
+    scenery.font = 'bold 9px sans-serif';
+    scenery.textAlign = 'center';
+    scenery.fillText(sign, x+width/2, y+43);
+    sceneryRect('#fac78f', x+8, y+51, width-16, 11);
+  }
+
+  function drawStreet(venue){
+    const village = venue.setting === 'village';
+    sceneryRect(venue.frame, 0, 61, W, 26);
+    sceneryRect(venue.frame, 0, 80, 47, 720);
+    sceneryRect(venue.frame, W-47, 80, 47, 720);
+    if(village){
+      sceneryShape('#3a5852', [[0,42],[75,11],[158,37],[230,5],[337,42],[430,13],[W,36],[W,79],[0,79]]);
+      for(let i = 0; i < 5; i++) drawHanok(9+i*105, 23+i%2*7, 83);
+      for(let i = 0; i < 5; i++){
+        drawHanok(-4, 117+i*139, 52);
+        drawHanok(W-48, 184+i*125, 52);
+      }
+    } else {
+      const signs = ['카페','분식','사진','상점','레코드'];
+      const lamps = ['#ff81bc','#88e5ff','#ffc88d'];
+      for(let i = 0; i < 8; i++) drawMyeongdongShop(i*66+2, 5 + i%3*5, 62, signs[i%signs.length], lamps[i%lamps.length]);
+      for(let i = 0; i < 7; i++){
+        drawMyeongdongShop(-4, 112+i*91, 48, signs[i%signs.length], lamps[i%lamps.length]);
+        drawMyeongdongShop(W-44, 153+i*90, 48, signs[(i+2)%signs.length], lamps[(i+1)%lamps.length]);
+      }
+      for(let x = 62; x < 157; x += 16){
+        sceneryRect('#adb4c7', x, 777, 8, 17);
+        sceneryRect('#adb4c7', W-x-8, 777, 8, 17);
+      }
+    }
+  }
+
+  function venueBackdrop(){
+    const venue = VENUES[stageNumber - 1];
+    if(paintedVenue === venue) return backdrop;
+    paintedVenue = venue;
+    sceneryRect(venue.sky, 0, 0, W, H);
+    const turf = scenery.createLinearGradient(0, 78, 0, 805);
+    turf.addColorStop(0, '#162b28');
+    turf.addColorStop(.49, venue.pitch);
+    turf.addColorStop(1, '#182a2d');
+    sceneryRect(turf, 0, 78, W, 727);
+    for(let y = 91; y < 783; y += 96) sceneryRect('#ffffff09', 44, y, W-88, 48);
+    scenery.strokeStyle = '#ffffff47';
+    scenery.lineWidth = 3;
+    scenery.strokeRect(48, 84, W-96, 713);
+    scenery.beginPath(); scenery.moveTo(48,H/2); scenery.lineTo(W-48,H/2); scenery.stroke();
+    scenery.beginPath(); scenery.arc(W/2,H/2,80,0,Math.PI*2); scenery.stroke();
+    scenery.strokeRect(86,84,W-172,145);
+    scenery.strokeRect(75,624,W-150,173);
+    if(venue.setting) drawStreet(venue);
+    else drawStands(venue);
+
+    sceneryRect(venue.frame, 0, 803, W, 117);
+    sceneryRect(venue.accent, 0, 803, W, 3);
+    sceneryRect('#111a24', 63, 814, W-126, 31);
+    scenery.fillStyle = venue.trim;
+    scenery.font = '800 15px sans-serif';
+    scenery.textAlign = 'center';
+    scenery.fillText(venue.sign, W/2, 835);
+    return backdrop;
+  }
+
+  function drawField(){
+    ctx.drawImage(venueBackdrop(), 0, 0);
   }
 
   function drawGoal(g, isTop){
@@ -987,15 +1166,13 @@
         if(G.time < 0) G.time = 0;
         updateScore();
       }
-      if(G.time <= 0 && G.myScore !== G.oppScore){ finish(G.myScore > G.oppScore); return; }
+      if(G.time <= 0 && checkEnd()) return;
     } else {
       G.suddenTime -= dt;
       $('clock').textContent = Math.max(0, Math.ceil(G.suddenTime));
       $('clock').classList.toggle('warn', G.suddenTime <= 6);
       if(G.suddenTime <= 0){
-        const myRate = G.myShots ? G.myScore/G.myShots : 0;
-        const oppRate = G.oppShots ? G.oppScore/G.oppShots : 0;
-        finish(G.myScore !== G.oppScore ? G.myScore > G.oppScore : myRate >= oppRate);
+        finish(G.myScore - G.oppScore);
         return;
       }
     }
@@ -1131,8 +1308,8 @@
     $('turnBadge').classList.remove('hide');
     $('hint').classList.remove('hide');
     $('gaugewrap').classList.remove('hide');
+    $('matchVenue').textContent = stageLabel();
     resetMatch();
-    showToast(stageLabel(), 'info');
     G.running = true;
     G.lastT = performance.now();
     requestAnimationFrame(loop);
@@ -1146,7 +1323,7 @@
   $('retryBtn').addEventListener('click', ()=>{
     $('over').classList.add('hide');
     $('pick').classList.remove('hide');
-    showStages();
+    showCurrentVenue();
   });
   $('howBtn').addEventListener('click', ()=>{
     $('ovTitle').textContent = '하는 법';
@@ -1161,11 +1338,11 @@
       '4. 공격권이 바뀔 때마다 공 크기는 무작위입니다. 공이 골대에 닿으면 튕겨 나옵니다.\n' +
       '5. 3골부터 추가 수비수가 나옵니다. 5 스테이지부터는 2골째에 등장합니다. 파워슛으로 뚫을 수 있어요.\n' +
       '6. 4골부터 불덩이가 떨어집니다. 8 스테이지부터는 3골째에 시작됩니다. 붉은 바닥 표시를 피하세요.\n' +
-      '7. 60초 안에 먼저 5골이면 승리. 동점이면 서든데스 20초. 이기면 같은 난이도의 다음 스테이지가 열립니다.';
+      '7. 먼저 5골을 넣거나 60초 뒤 앞서면 승리. 동점이면 20초 동안 다음 골이 승부를 가릅니다. 승리하면 다음 경기장이 열립니다.';
     $('over').classList.remove('hide');
   });
 
-  showStages();
+  showCurrentVenue();
   resize();
 })();
 </script>
