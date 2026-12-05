@@ -123,7 +123,7 @@
   .toast.save{color:#e2c15c}
   .toast.info{color:#9fd8ff;font-size:24px}
 
-  .hint{position:absolute;left:0;right:0;bottom:64px;text-align:center;color:var(--dim);
+  .hint{position:absolute;left:0;right:0;bottom:73px;text-align:center;color:var(--dim);
     font-size:12px;z-index:6;pointer-events:none;line-height:1.6}
   .turnbadge{position:absolute;left:50%;transform:translateX(-50%);top:78px;z-index:9;
     font-size:11.5px;font-weight:700;letter-spacing:.04em;padding:5px 13px;border-radius:99px;
@@ -134,16 +134,18 @@
   .match-effects{position:absolute;top:108px;right:9px;z-index:8;pointer-events:none;padding:5px 8px;
     background:#09231de8;border:1px solid #83bda378;border-radius:8px;color:#f7e8a9;font-size:11px;font-weight:800}
   .match-effects:empty{display:none}
-  .specialbar{position:absolute;left:0;right:0;bottom:6px;z-index:7;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;
+  .specialbar{position:absolute;left:0;right:0;bottom:6px;z-index:7;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;
     padding:0 8px;pointer-events:none}
   .spbtn{pointer-events:auto;border:2px solid rgba(255,255,255,.18);border-radius:14px;
     background:rgba(9,20,14,.86);color:var(--ink);font:inherit;font-weight:800;font-size:clamp(10px,2.8vw,12px);
-    padding:7px 2px;min-width:0;min-height:44px;cursor:pointer;line-height:1.25;text-align:center;
+    padding:6px 2px;min-width:0;min-height:53px;cursor:pointer;line-height:1.2;text-align:center;
     transition:transform .08s,border-color .15s,opacity .2s}
   .spbtn:active{transform:scale(.95)}
   .spbtn.on{border-color:#ffd166;background:rgba(60,48,10,.92);box-shadow:0 0 0 3px rgba(255,209,102,.18)}
   .spbtn:disabled{opacity:.32;cursor:default}
-  .spbtn small{display:block;font-size:10px;font-weight:600;color:var(--dim);margin-top:2px}
+  .spbtn.on:disabled{opacity:1}
+  .spbtn .skill-icon{display:block;font-size:14px;line-height:1.12;margin-bottom:2px}
+  .spbtn small{display:block;font-size:clamp(8px,2.35vw,10px);font-weight:600;color:var(--dim);margin-top:2px}
   .spbtn.on small{color:#ffd166}
   .gaugewrap{position:absolute;left:18px;right:18px;top:66px;height:6px;border-radius:99px;
     background:rgba(255,255,255,.13);z-index:9;overflow:hidden;pointer-events:none}
@@ -416,7 +418,7 @@
     cv.style.width = r.width+'px'; cv.style.height = r.height+'px';
     scale = Math.min(r.width/W, r.height/H);
     offX = (r.width - W*scale)/2; offY = (r.height - H*scale)/2;
-    ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.setTransform(dpr*scale,0,0,dpr*scale,dpr*offX,dpr*offY);
   }
   window.addEventListener('resize', resize);
 
@@ -443,6 +445,8 @@
   const OVERHEAT_TIME = 5;
   const SHRINK_TIME = 3.4;
   const THUNDER_FLASH_TIME = 0.32;
+  const GLOVE_TIME = 1;
+  const GLOVE_REACH = 44;
   const BLOCKER_FOOT = OPP_FOOT + 94;
 
   const G = {
@@ -459,7 +463,7 @@
     // 특수 슛
     gauge:0, gaugeMax:100, selected:null,
     specials:{},
-    keeperFrozen:0, nearMiss:0,
+    keeperFrozen:0, nearMiss:0, gloveTime:0, gloveImpact:0,
     goldZoneX:TOP.cx
   };
 
@@ -468,7 +472,8 @@
     {id:'power',  name:'파워슛', hint:'골키퍼를 밀어냄', unlock:1, icon:'💥'},
     {id:'curve',  name:'바나나킥', hint:'휘어져 들어감', unlock:2, icon:'🌀'},
     {id:'freeze', name:'얼음 슛', hint:'골키퍼 정지', unlock:3, icon:'❄️'},
-    {id:'penguin', name:'황제펭귄', hint:'펭귄과 함께 지그재그로 수비수 돌파', unlock:4, icon:'🐧'}
+    {id:'penguin', name:'황제펭귄', hint:'펭귄과 함께 지그재그로 수비수 돌파', unlock:4, icon:'🐧'},
+    {id:'glove', name:'수호장갑', hint:'상대 공이 들어가기 전에 눌러 1초간 선방 범위 확대', unlock:1, defense:true, icon:'🧤'}
   ];
 
   const DIFF = [
@@ -485,8 +490,9 @@
     return G.myScore >= BLOCKER_GOALS || (stageNumber >= 5 && G.myScore >= 2);
   }
 
-  function mySaveReach(){
-    return (G.me.w/2 + 5 + PLAYERS[chosen].reach) * G.me.size;
+  function mySaveReach(gloveActive = G.gloveTime > 0){
+    const reach = (G.me.w/2 + 5 + PLAYERS[chosen].reach) * G.me.size;
+    return reach + (gloveActive ? GLOVE_REACH : 0);
   }
 
   function resetMatch(){
@@ -522,6 +528,7 @@
     b.r = BALL_SIZES[Math.floor(Math.random() * BALL_SIZES.length)];
     G.rebound = null;
     G.fireball = null;
+    G.gloveTime = G.gloveImpact = 0;
     G.trail = [];
     G.me.tx = G.me.x; G.me.vx = 0;
     if(who === 'me'){
@@ -537,6 +544,7 @@
       setHint('좌우로 끌어서 막으세요');
       G.aiDelay = DIFF[diff].aiDelay * (0.57 + Math.random()*0.85) * (1 - (stageNumber - 1)*0.027);
     }
+    refreshSpecialBar();
   }
 
   function buildSpecialBar(){
@@ -547,11 +555,16 @@
       b.className = 'spbtn';
       b.dataset.id = sp.id;
       b.title = sp.hint;
-      b.innerHTML = sp.icon + ' ' + sp.name + '<small>골 ' + sp.unlock + '개 해금</small>';
       b.addEventListener('click', ()=>{
-        if(!G.specials[sp.id]) return;
-        if(G.gauge < 100) { showToast('게이지 부족', 'info'); return; }
-        G.selected = (G.selected === sp.id) ? null : sp.id;
+        if(b.disabled || !G.running) return;
+        if(sp.defense){
+          G.gloveTime = GLOVE_TIME;
+          G.gauge = 0;
+          G.selected = null;
+          refreshGauge();
+        } else {
+          G.selected = (G.selected === sp.id) ? null : sp.id;
+        }
         refreshSpecialBar();
       });
       bar.appendChild(b);
@@ -571,21 +584,23 @@
     [...$('specialbar').children].forEach(b=>{
       const sp = SPECIALS.find(x=>x.id === b.dataset.id);
       const unlocked = G.specials[sp.id];
-      const ready = unlocked && G.gauge >= 100;
-      b.disabled = !ready;
-      b.classList.toggle('on', G.selected === sp.id);
-      b.innerHTML = sp.icon + ' ' + sp.name + '<small>' +
-        (!unlocked ? ('골 ' + sp.unlock + '개 해금') :
-          G.selected === sp.id ? '선택됨 · 슛!' :
-          ready ? '눌러서 선택' : '충전 ' + Math.floor(G.gauge) + '%') +
-        '</small>';
+      const ready = unlocked && G.gauge >= G.gaugeMax;
+      const active = sp.defense ? G.gloveTime > 0 : G.selected === sp.id;
+      const available = !sp.defense || (G.phase === 'flyingDown' && G.ball.live);
+      b.disabled = !ready || !available || (sp.defense && active);
+      b.classList.toggle('on', active);
+      const requirement = sp.defense ? `선방 ${sp.unlock}회` : `골 ${sp.unlock}개 해금`;
+      const status = !unlocked ? requirement : active ? (sp.defense ? '수비 중!' : '선택됨 · 슛!') :
+        !ready ? `충전 ${Math.floor(G.gauge)}%` : sp.defense ? (available ? '눌러서 막기' : '수비 때 사용') : '눌러서 선택';
+      b.innerHTML = `<span class="skill-icon" aria-hidden="true">${sp.icon}</span>${sp.name}<small>${status}</small>`;
     });
   }
 
   function unlockSpecials(){
     let got = false;
     SPECIALS.forEach(sp=>{
-      if(!G.specials[sp.id] && G.myScore >= sp.unlock){
+      const total = sp.defense ? G.saves : G.myScore;
+      if(!G.specials[sp.id] && total >= sp.unlock){
         G.specials[sp.id] = true;
         got = true;
         showToast(sp.name + ' 해금!', 'info');
@@ -720,6 +735,7 @@
     b.curveAmp = style === 'curve' ? (tx < BOT.cx ? 1 : -1) * (58 + diff*13) : 0;
     b.t = 0; b.live = true; b.spin = (tx > b.sx ? 1 : -1)*4;
     G.phase = 'flyingDown';
+    refreshSpecialBar();
     if(G.myScore >= FIREBALL_GOALS || (stageNumber >= 8 && G.myScore >= 3)){
       const spots = [G.me.x];
       if(Math.random() < 0.36) spots.push(G.me.x + (G.me.x < BOT.cx ? 1 : -1) * 96);
@@ -831,13 +847,20 @@
     const b = G.ball;
     const result = goalResult(b, BOT);
     const margin = Math.abs(b.x - G.me.x) - mySaveReach();
+    const gloveSave = saved && G.gloveTime > 0;
+    G.gloveTime = 0;
 
     if(saved){
       playMatchSound('save');
       deflect(G.me, -1);
       G.saves++;
       // 아슬아슬하게 막았으면 보너스
-      if(margin > -22){
+      if(gloveSave){
+        G.gloveImpact = 0.36;
+        showToast('수호장갑 선방!','goal');
+        burst(b.x,b.y,'#ffd978',32);
+        G.gauge = Math.min(G.gaugeMax, G.gauge + 24);
+      } else if(margin > -22){
         G.nearMiss++;
         showToast('아슬아슬! +게이지','goal');
         burst(b.x,b.y,'#e7f5ee',28);
@@ -848,6 +871,7 @@
         G.gauge = Math.min(G.gaugeMax, G.gauge + 24);
       }
       G.shake = 8;
+      unlockSpecials();
     } else if(result !== 'goal'){
       if(result === 'post') deflect(null, -1);
       showToast(result === 'post' ? '상대 슛이 골대에 맞았다!' : '상대 빗나감','save');
@@ -1264,6 +1288,48 @@
     }
   }
 
+  const gloveOutline = [
+    [-29,35],[-29,25],[-70,-5],[-70,-19],[-57,-24],[-35,-10],
+    [-35,-44],[-25,-52],[-14,-47],[-14,-63],[-3,-70],[8,-65],
+    [10,-53],[18,-61],[30,-58],[34,-43],[43,-48],[53,-41],
+    [52,-11],[42,13],[32,25],[32,35]
+  ];
+
+  function drawGuardianGlove(){
+    const impact = G.gloveImpact;
+    if(G.gloveTime <= 0 && impact <= 0) return;
+    const scale = mySaveReach(true) / 75;
+    ctx.save();
+    ctx.translate(G.me.x, MY_FOOT-34);
+    ctx.scale(scale,scale);
+    ctx.globalAlpha = Math.min(1, (G.gloveTime || impact)*8);
+    ctx.shadowColor = '#ffdc80';
+    ctx.shadowBlur = 18;
+    const glow = ctx.createLinearGradient(0, -70, 0, 35);
+    glow.addColorStop(0, '#fff4aeed');
+    glow.addColorStop(1, '#f9a434b8');
+    ctx.fillStyle = glow;
+    ctx.strokeStyle = '#fff3bc';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(...gloveOutline[0]);
+    for(let i = 1; i < gloveOutline.length; i++) ctx.lineTo(...gloveOutline[i]);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#a5592b99';
+    ctx.fillRect(-24,22,51,7);
+    ctx.fillRect(-12,-13,35,5);
+    ctx.fillRect(-3,-19,16,5);
+    if(impact > 0){
+      const radius = 47 + (1 - impact/0.36)*63;
+      ctx.strokeStyle = '#fff7cb';
+      ctx.beginPath(); ctx.ellipse(0,-12,radius,radius*0.67,0,0,Math.PI*2); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   function drawBallPanel(x, y, radius, angle){
     ctx.beginPath();
     for(let i=0;i<5;i++){
@@ -1434,6 +1500,11 @@
     }
 
     updateHazards(dt);
+    if(G.gloveTime > 0){
+      G.gloveTime = Math.max(0, G.gloveTime-dt);
+      if(G.gloveTime === 0) refreshSpecialBar();
+    }
+    G.gloveImpact = Math.max(0, G.gloveImpact-dt);
 
     // 이동 목표에 가까워질수록 감속하고, 방향을 바꿀 때는 속도를 서서히 반전한다.
     {
@@ -1489,6 +1560,7 @@
       const keeperHalf = DIFF[diff].blockW/2 * o.size * (b.special === 'power' ? 0.45 : 1);
       const keeperLine = OPP_FOOT - 28*o.size;
       const myLine = MY_FOOT - 36*G.me.size;
+      const canSave = b.y >= myLine && (prevY < myLine || (G.gloveTime > 0 && p < 1));
       const bypassBlocker = b.special === 'power' || b.special === 'penguin';
       if(G.phase === 'flyingUp' && hasBlocker() && !bypassBlocker &&
          prevY > BLOCKER_FOOT - 24 && b.y <= BLOCKER_FOOT - 24 && Math.abs(b.x - G.blocker.x) < 27){
@@ -1496,7 +1568,7 @@
       } else if(G.phase === 'flyingUp' && prevY > keeperLine && b.y <= keeperLine &&
                 Math.abs(b.x - o.x) < keeperHalf){
         resolveUp(o);
-      } else if(G.phase === 'flyingDown' && prevY < myLine && b.y >= myLine &&
+      } else if(G.phase === 'flyingDown' && canSave &&
                 Math.abs(b.x - G.me.x) < mySaveReach()){
         resolveDown(true);
       } else if(p >= 1){
@@ -1517,6 +1589,10 @@
     G.particles = G.particles.filter(p=>p.life>0);
 
     // 그리기
+    ctx.save();
+    ctx.resetTransform();
+    ctx.clearRect(0,0,cv.width,cv.height);
+    ctx.restore();
     ctx.save();
     if(G.shake > 0){
       ctx.translate((Math.random()-0.5)*G.shake, (Math.random()-0.5)*G.shake);
@@ -1541,6 +1617,7 @@
     drawSprite(PLAYERS[chosen].img, G.me.x, MY_FOOT, MY_H, false, G.me);
 
     drawHazards();
+    drawGuardianGlove();
     drawBall();
     if(G.phase === 'mine') drawAim();
     drawParticles();
@@ -1632,7 +1709,8 @@
       '5. 3골부터 추가 수비수가 나옵니다. 5 스테이지부터는 2골째에 등장해요. 파워슛과 4골에 열리는 황제펭귄으로 뚫을 수 있습니다.\n' +
       '6. 4골부터 불덩이가 떨어집니다. 8 스테이지부터는 3골째에 시작돼요. 두 개가 동시에 올 때 맞으면 5초간 느려집니다.\n' +
       '7. 가끔 천둥이 치면 수비 중인 선수가 잠깐 작아집니다.\n' +
-      '8. 먼저 5골을 넣거나 60초 뒤 앞서면 승리. 동점이면 20초 동안 다음 골이 승부를 가릅니다. 승리하면 다음 경기장이 열립니다.';
+      '8. 첫 선방으로 수호장갑을 해금합니다. 게이지가 100%일 때 상대 슛이 날아오는 중에 누르면 1초간 선방 범위가 넓어집니다.\n' +
+      '9. 먼저 5골을 넣거나 60초 뒤 앞서면 승리. 동점이면 20초 동안 다음 골이 승부를 가릅니다. 승리하면 다음 경기장이 열립니다.';
     $('over').classList.remove('hide');
   });
 
