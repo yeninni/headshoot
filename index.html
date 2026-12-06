@@ -71,6 +71,8 @@
   .sound-option input{width:22px;height:22px;accent-color:#ffca27}
   h1{margin:0 0 6px;font-size:23px;letter-spacing:-.02em}
   .sub{margin:0 0 16px;color:var(--dim);font-size:13px;line-height:1.65}
+  /* 안내문의 \n 줄바꿈을 그대로 살린다 (하는 법 팝업 등) */
+  #ovMsg,#runRankStatus{white-space:pre-line}
   button{font:inherit;font-weight:800;border:0;border-radius:14px;padding:16px 20px;width:100%;
     background:var(--accent);color:#0c2416;cursor:pointer;transition:transform .08s,filter .15s}
   button:active{transform:scale(.975);filter:brightness(.95)}
