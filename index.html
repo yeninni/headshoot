@@ -27,7 +27,10 @@
     overscroll-behavior:none;user-select:none}
   #app{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
   .stage{position:relative;width:100%;height:100%;max-width:520px;max-height:920px;
+    --hud-height:calc(82px + env(safe-area-inset-top,0px));
+    --controls-height:calc(94px + env(safe-area-inset-bottom,0px));
     background:#0e1a13;overflow:hidden}
+  .arena{position:absolute;inset:var(--hud-height) 0 var(--controls-height)}
   canvas{display:block;width:100%;height:100%;touch-action:none}
 
   .screen{position:absolute;inset:0;display:flex;flex-direction:column;padding:22px 18px;
@@ -124,16 +127,18 @@
   #pick #startBtn::before{box-shadow:inset 0 -4px #059e5e88}
   #pick #howBtn{font-size:clamp(13px,4.2cqw,17px);font-weight:800;min-height:44px;padding:9px}
 
-  .scoreboard{position:absolute;left:0;right:0;top:0;padding:12px 16px 0;z-index:9;pointer-events:none;
-    display:flex;align-items:center;justify-content:center;gap:14px}
-  .sb{display:flex;align-items:center;gap:8px;background:rgba(9,20,14,.72);border-radius:14px;
-    padding:7px 14px;border:1px solid rgba(255,255,255,.08)}
-  .sb b{font-size:20px;font-variant-numeric:tabular-nums}
-  .sb span{font-size:10.5px;color:var(--dim);letter-spacing:.05em}
-  .clock{font-size:17px;font-weight:800;font-variant-numeric:tabular-nums;min-width:44px;text-align:center}
-  .clock.warn{color:var(--danger)}
-  .match-venue{position:absolute;top:48px;left:0;right:0;text-align:center;
-    color:#f6f6f3;font-size:10px;font-weight:750;text-shadow:0 1px 4px #000,0 1px 6px #000}
+  .scoreboard{position:absolute;inset:0 0 auto;height:var(--hud-height);z-index:9;
+    padding:calc(7px + env(safe-area-inset-top,0px)) 10px 6px;background:#101f19;border-bottom:1px solid #395847;
+    display:grid;grid-template-rows:42px 16px 4px;gap:4px}
+  .score-line{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:6px}
+  .sb{display:flex;align-items:center;justify-content:space-between;gap:3px;min-width:0;
+    padding:2px 8px;background:#203a2c;border:1px solid #486c58;border-radius:9px}
+  .sb b{font-size:clamp(23px,6.5vw,31px);line-height:1;color:#fff;font-weight:900;font-variant-numeric:tabular-nums}
+  .sb span{font-size:11px;color:#c4e1d0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .quit-btn{width:auto;padding:0 8px;font-size:11px;white-space:nowrap;
+    border:1px solid #687970;border-radius:9px;background:#192b23;color:#f3fbf5}
+  .match-venue{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;
+    color:#e1f7e9;font-size:11px;font-weight:800;line-height:16px}
 
   .toast{position:absolute;left:0;right:0;top:44%;text-align:center;z-index:8;pointer-events:none;
     font-size:36px;font-weight:900;letter-spacing:-.03em;opacity:0;transform:scale(.8);
@@ -144,20 +149,21 @@
   .toast.save{color:#e2c15c}
   .toast.info{color:#9fd8ff;font-size:24px}
 
-  .hint{position:absolute;left:0;right:0;bottom:73px;text-align:center;color:var(--dim);
-    font-size:12px;z-index:6;pointer-events:none;line-height:1.6}
-  .turnbadge{position:absolute;left:50%;transform:translateX(-50%);top:78px;z-index:9;
+  .match-controls{position:absolute;inset:auto 0 0;height:var(--controls-height);z-index:7;
+    padding:5px 8px max(6px,env(safe-area-inset-bottom,0px));display:grid;grid-template-rows:21px 1fr;gap:4px;
+    background:#101f19;border-top:1px solid #395847}
+  .hint{text-align:center;color:#c4e1d0;font-size:11.5px;line-height:21px}
+  .turnbadge{position:absolute;left:50%;transform:translateX(-50%);top:8px;z-index:9;
     font-size:11.5px;font-weight:700;letter-spacing:.04em;padding:5px 13px;border-radius:99px;
     background:rgba(9,20,14,.8);border:1px solid rgba(255,255,255,.1);color:var(--dim);pointer-events:none}
   .turnbadge.me{color:var(--accent);border-color:rgba(94,224,122,.45)}
   .turnbadge.them{color:var(--danger);border-color:rgba(255,93,108,.45)}
 
-  .match-effects{position:absolute;top:108px;right:9px;z-index:8;pointer-events:none;padding:5px 8px;
+  .match-effects{position:absolute;top:39px;right:9px;z-index:8;pointer-events:none;padding:5px 8px;
     background:#09231de8;border:1px solid #83bda378;border-radius:8px;color:#f7e8a9;font-size:11px;font-weight:800}
   .match-effects:empty{display:none}
-  .specialbar{position:absolute;left:0;right:0;bottom:6px;z-index:7;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;
-    padding:0 8px;pointer-events:none}
-  .skill-choice{position:absolute;bottom:95px;left:50%;transform:translateX(-50%);z-index:8;
+  .specialbar{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;pointer-events:none}
+  .skill-choice{position:absolute;bottom:7px;left:50%;transform:translateX(-50%);z-index:8;
     display:flex;align-items:center;gap:9px;padding:6px 8px 6px 12px;white-space:nowrap;
     background:#102c25f0;border:1px solid #72d495;border-radius:10px;color:#dcffe4;font-size:12px;font-weight:800}
   .skill-choice button{width:auto;padding:5px 8px;border:1px solid #4eae77;border-radius:6px;
@@ -173,7 +179,7 @@
   .spbtn .skill-icon{display:block;font-size:14px;line-height:1.12;margin-bottom:2px}
   .spbtn small{display:block;font-size:clamp(8px,2.35vw,10px);font-weight:600;color:var(--dim);margin-top:2px}
   .spbtn.on small{color:#ffd166}
-  .gaugewrap{position:absolute;left:18px;right:18px;top:66px;height:6px;border-radius:99px;
+  .gaugewrap{height:4px;border-radius:99px;
     background:rgba(255,255,255,.13);z-index:9;overflow:hidden;pointer-events:none}
   .gaugewrap i{display:block;height:100%;width:0%;border-radius:99px;
     background:linear-gradient(90deg,#5ee07a,#ffd166);transition:width .18s}
@@ -212,7 +218,7 @@
       <p class="sub">온라인 TOP 10</p>
       <ol class="online-list" id="onlineList" aria-live="polite"></ol>
       <p class="sub" id="onlineMe"></p>
-      <div class="best-record"><span>내 최다 스테이지 클리어</span><strong id="bestStage"></strong></div>
+      <div class="best-record"><span>내 최고 도달 스테이지</span><strong id="bestStage"></strong></div>
     </div>
     <form id="nickPanel" class="hide">
       <p class="sub" id="nickHint">랭킹에 공개할 이름을 입력하세요. 최대 12자.</p>
@@ -245,35 +251,29 @@
     <button class="ghost pixel-frame" id="howBtn">어떻게 하는 거예요?</button>
   </div>
 
-  <canvas id="cv"></canvas>
-
   <div class="scoreboard hide" id="scoreboard">
-    <div class="sb"><span>나</span><b id="myScore">0</b></div>
-    <div class="clock" id="clock">45</div>
-    <div class="sb"><b id="oppScore">0</b><span id="opponentName" title="상대 선수">상대</span></div>
+    <div class="score-line">
+      <div class="sb"><span>나</span><b id="myScore">0</b></div>
+      <div class="sb"><span id="opponentName" title="상대 선수">상대</span><b id="oppScore">0</b></div>
+      <button class="quit-btn" id="quitBtn" type="button">그만두기</button>
+    </div>
     <div class="match-venue" id="matchVenue"></div>
+    <div class="gaugewrap" id="gaugewrap"><i id="gaugefill"></i></div>
   </div>
-  <button class="quit-btn hide" id="quitBtn" type="button">그만두기</button>
-  <div class="turnbadge hide" id="turnBadge">내 공</div>
-  <div class="gaugewrap hide" id="gaugewrap"><i id="gaugefill"></i></div>
-  <div class="match-effects" id="matchEffects"></div>
-  <div class="specialbar hide" id="specialbar"></div>
-  <div class="skill-choice hide" id="skillChoice">
-    <span id="skillChoiceText"></span>
-    <button id="skipSkillBtn" type="button">건너뛰기</button>
+  <div class="arena" id="arena">
+    <canvas id="cv"></canvas>
+    <div class="turnbadge hide" id="turnBadge">내 공</div>
+    <div class="match-effects" id="matchEffects"></div>
+    <div class="skill-choice hide" id="skillChoice">
+      <span id="skillChoiceText"></span>
+      <button id="skipSkillBtn" type="button">건너뛰기</button>
+    </div>
+    <div class="toast" id="toast"></div>
   </div>
-  <style>
-  .quit-btn{position:fixed !important;top:8px;right:8px;left:auto !important;bottom:auto !important;
-    width:auto !important;min-width:0 !important;max-width:none !important;
-    z-index:60;padding:6px 12px;font-size:13px;
-    font-family:inherit;font-weight:700;color:#fff;background:#00000088;border:2px solid #ffffff55;
-    border-radius:10px;cursor:pointer;-webkit-tap-highlight-color:transparent;
-    box-shadow:none;white-space:nowrap}
-  .quit-btn:active{background:#000000cc}
-  .quit-btn.hide{display:none !important}
-  </style>
-  <div class="toast" id="toast"></div>
-  <div class="hint hide" id="hint">위로 튕겨 슛</div>
+  <div class="match-controls hide" id="matchControls">
+    <div class="hint" id="hint">위로 튕겨 슛</div>
+    <div class="specialbar" id="specialbar"></div>
+  </div>
 
   <div class="screen hide" id="over">
     <h1 id="ovTitle" class="center">승리</h1>
@@ -287,8 +287,8 @@
     <p class="sub center" id="ovMsg"></p>
     <p class="sub center" id="runRankStatus" aria-live="polite"></p>
     <div class="spacer"></div>
-    <button id="nextBtn">다음 경기</button>
-    <button class="ghost" id="endRunBtn">끝내기</button>
+    <button id="restartBtn">처음부터 다시</button>
+    <button class="ghost" id="endRunBtn">타이틀로</button>
     <button class="ghost" id="retryBtn">선수 다시 고르기</button>
   </div>
 
@@ -337,38 +337,38 @@
 
   let chosen = 0;
   const VENUES = [
-    {name:'맨유 경기장', sign:'OLD TRAFFORD', accent:'#ef5462', trim:'#ffd787', stand:'#672531', frame:'#4b2732',
+    {name:'맨유 경기장', accent:'#ef5462', trim:'#ffd787', stand:'#672531', frame:'#4b2732',
       sky:'#171c29', pitch:'#235c3d', roof:'truss', tiers:3},
-    {name:'레알 마드리드 경기장', sign:'SANTIAGO BERNABÉU', accent:'#e8edf9', trim:'#a99bec', stand:'#5b647b', frame:'#333b53',
+    {name:'레알 마드리드 경기장', accent:'#e8edf9', trim:'#a99bec', stand:'#5b647b', frame:'#333b53',
       sky:'#22283f', pitch:'#2c6546', roof:'bands', tiers:4},
-    {name:'토트넘 경기장', sign:'TOTTENHAM HOTSPUR STADIUM', accent:'#a5c6f7', trim:'#e6efff', stand:'#263f73', frame:'#192844',
+    {name:'토트넘 경기장', accent:'#a5c6f7', trim:'#e6efff', stand:'#263f73', frame:'#192844',
       sky:'#151f37', pitch:'#205948', roof:'fins', tiers:2},
-    {name:'첼시 경기장', sign:'STAMFORD BRIDGE', accent:'#639aff', trim:'#d7e8ff', stand:'#233f8f', frame:'#243355',
+    {name:'첼시 경기장', accent:'#639aff', trim:'#d7e8ff', stand:'#233f8f', frame:'#243355',
       sky:'#162446', pitch:'#285b43', roof:'towers', tiers:3},
-    {name:'아스날 경기장', sign:'EMIRATES STADIUM', accent:'#ff697a', trim:'#f3eee9', stand:'#922c43', frame:'#552d3a',
+    {name:'아스날 경기장', accent:'#ff697a', trim:'#f3eee9', stand:'#922c43', frame:'#552d3a',
       sky:'#302332', pitch:'#396342', roof:'oval', tiers:3},
-    {name:'월드컵경기장', sign:'SEOUL WORLD CUP STADIUM', accent:'#fff1cd', trim:'#fc7268', stand:'#486c6a', frame:'#36445a',
+    {name:'월드컵경기장', accent:'#fff1cd', trim:'#fc7268', stand:'#486c6a', frame:'#36445a',
       sky:'#273d55', pitch:'#2c6650', roof:'peaks', tiers:2},
-    {name:'맨시티 경기장', sign:'ETIHAD STADIUM', accent:'#8edaff', trim:'#f5fdff', stand:'#32678c', frame:'#253e57',
+    {name:'맨시티 경기장', accent:'#8edaff', trim:'#f5fdff', stand:'#32678c', frame:'#253e57',
       sky:'#253d59', pitch:'#225d51', roof:'masts', tiers:3},
-    {name:'리버풀 경기장', sign:'ANFIELD', accent:'#f26773', trim:'#f8dcc0', stand:'#752233', frame:'#592b36',
+    {name:'리버풀 경기장', accent:'#f26773', trim:'#f8dcc0', stand:'#752233', frame:'#592b36',
       sky:'#251a28', pitch:'#325c3b', roof:'kop', tiers:4},
-    {name:'한옥마을', sign:'한옥마을', accent:'#ffd28f', trim:'#f8ead5', stand:'#784a34', frame:'#3e4d42',
+    {name:'한옥마을', accent:'#ffd28f', trim:'#f8ead5', stand:'#784a34', frame:'#3e4d42',
       sky:'#4b675d', pitch:'#636346', setting:'village'},
-    {name:'명동', sign:'명동', accent:'#ff81bc', trim:'#88e5ff', stand:'#533e68', frame:'#24263f',
+    {name:'명동', accent:'#ff81bc', trim:'#88e5ff', stand:'#533e68', frame:'#24263f',
       sky:'#16182e', pitch:'#39415a', setting:'street'},
-    {name:'맨유 경기장 · 야간전', sign:'OLD TRAFFORD · NIGHT MATCH', accent:'#ff8e62', trim:'#ffe6ad',
+    {name:'맨유 경기장 · 야간전', accent:'#ff8e62', trim:'#ffe6ad',
       stand:'#602537', frame:'#312137', sky:'#231b37', pitch:'#215948', roof:'truss', tiers:4},
-    {name:'레알 마드리드 경기장 · 야간전', sign:'BERNABÉU · NIGHT MATCH', accent:'#e5eeff', trim:'#9ebcff',
+    {name:'레알 마드리드 경기장 · 야간전', accent:'#e5eeff', trim:'#9ebcff',
       stand:'#394569', frame:'#28334e', sky:'#151a31', pitch:'#214e4b', roof:'bands', tiers:4},
-    {name:'리버풀 경기장 · 야간전', sign:'ANFIELD · NIGHT MATCH', accent:'#ff6164', trim:'#fbd393',
+    {name:'리버풀 경기장 · 야간전', accent:'#ff6164', trim:'#fbd393',
       stand:'#67273a', frame:'#462237', sky:'#252033', pitch:'#3c6847', roof:'kop', tiers:4},
-    {name:'맨시티 경기장 · 야간전', sign:'ETIHAD · NIGHT MATCH', accent:'#7ce1ff', trim:'#dcfff7',
+    {name:'맨시티 경기장 · 야간전', accent:'#7ce1ff', trim:'#dcfff7',
       stand:'#285777', frame:'#193643', sky:'#182b52', pitch:'#1d5d5d', roof:'masts', tiers:4},
-    {name:'월드컵경기장 · 결승', sign:'SEOUL WORLD CUP STADIUM · FINAL', accent:'#ffd87b', trim:'#fffbce',
+    {name:'월드컵경기장 · 야간전', accent:'#ffd87b', trim:'#fffbce',
       stand:'#356558', frame:'#394259', sky:'#32274c', pitch:'#386b40', roof:'peaks', tiers:4}
   ];
-  const STAGE_COUNT = VENUES.length;
+  const VENUE_COUNT = VENUES.length;
   const MATCH_SECONDS = 45;
   const CANVAS_FONT = '"NanumSquareNeo", sans-serif';
   const SKILL_CHOICE_MS = 3000;
@@ -388,31 +388,43 @@
   let soundEnabled = true;
   try { soundEnabled = localStorage.getItem(SOUND_KEY) !== 'off'; } catch {}
   try { myNickname = (localStorage.getItem(NICK_KEY) || '').trim().slice(0,12); } catch {}
-  const campaign = {stage:1, best:0};
+  const runStats = {goals:0, saves:0, conceded:0, shots:0, matches:0};
+  const campaign = {stage:1, best:0, stats:runStats};
   try {
     const saved = JSON.parse(localStorage.getItem(CAMPAIGN_KEY));
-    if(Number.isInteger(saved?.best)) campaign.best = Math.max(0, Math.min(saved.best, STAGE_COUNT));
-    if(Number.isInteger(saved?.stage) && saved.stage >= 1 &&
-       saved.stage <= Math.min(STAGE_COUNT, campaign.best + 1)){
+    if(Number.isSafeInteger(saved?.best)) campaign.best = Math.max(0, saved.best);
+    if(Number.isSafeInteger(saved?.stage) && saved.stage >= 1 && saved.stage <= campaign.best + 1){
       campaign.stage = saved.stage;
+    }
+    for(const key of Object.keys(runStats)){
+      const value = saved?.stats?.[key];
+      if(Number.isSafeInteger(value) && value >= 0) runStats[key] = value;
     }
   } catch {}
   let stageNumber = campaign.stage;
   let turnTimer;
   let toastTimer;
+  let animationFrame;
   const opponentSchedules = new Map();
+
+  function saveCampaign(){
+    try { localStorage.setItem(CAMPAIGN_KEY, JSON.stringify(campaign)); } catch {}
+  }
+
+  function stageSlot(){ return (stageNumber - 1) % VENUE_COUNT; }
+  function currentVenue(){ return VENUES[stageSlot()]; }
 
   function stageOpponent(){
     const key = `headshoot.opponents.campaign.${PLAYERS.length}.${PLAYERS[chosen].img}`;
-    if(opponentSchedules.has(key)) return opponentSchedules.get(key)[stageNumber - 1];
+    if(opponentSchedules.has(key)) return opponentSchedules.get(key)[stageSlot()];
 
     const pool = PLAYERS.map((_, i) => i).filter(i => i !== chosen);
     let schedule;
     try { schedule = JSON.parse(localStorage.getItem(key)); } catch {}
-    if(!Array.isArray(schedule) || schedule.length !== STAGE_COUNT ||
+    if(!Array.isArray(schedule) || schedule.length !== VENUE_COUNT || schedule[0] === schedule.at(-1) ||
        !schedule.every((i, stage) => pool.includes(i) && i !== schedule[stage - 1])){
       schedule = [];
-      while(schedule.length < STAGE_COUNT){
+      while(schedule.length < VENUE_COUNT){
         const round = [...pool];
         for(let i = round.length - 1; i > 0; i--){
           const j = Math.floor(Math.random() * (i + 1));
@@ -421,22 +433,25 @@
         if(round[0] === schedule.at(-1)) [round[0], round[1]] = [round[1], round[0]];
         schedule.push(...round);
       }
-      schedule.length = STAGE_COUNT;
+      if(schedule[0] === schedule[VENUE_COUNT - 1]){
+        schedule[VENUE_COUNT - 1] = pool.find(i=>i !== schedule[0] && i !== schedule[VENUE_COUNT - 2]);
+      }
+      schedule.length = VENUE_COUNT;
       try { localStorage.setItem(key, JSON.stringify(schedule)); } catch {}
     }
     opponentSchedules.set(key, schedule);
-    return schedule[stageNumber - 1];
+    return schedule[stageSlot()];
   }
 
   function showCurrentVenue(){
     stageNumber = campaign.stage;
-    const venue = VENUES[stageNumber - 1];
-    $('venueProgress').textContent = `스테이지 ${stageNumber}/${STAGE_COUNT} · ${MATCH_SECONDS}초 경기`;
+    const venue = currentVenue();
+    $('venueProgress').textContent = `스테이지 ${stageNumber}`;
     $('venueName').textContent = venue.name;
     $('venueCard').style.setProperty('--venue-color', venue.accent);
     const preview = $('venuePreview');
     const miniature = preview.getContext('2d');
-    const previewDepth = 805;
+    const previewDepth = FIELD_HEIGHT;
     miniature.drawImage(venueBackdrop(), 0, 0, W, previewDepth, 0, 0, preview.width, preview.height);
     miniature.strokeStyle = '#eefaf0';
     miniature.lineWidth = 1.5;
@@ -468,15 +483,16 @@
   // ---------- 캔버스 ----------
   const cv = $('cv'), ctx = cv.getContext('2d');
   const W = 520, H = 920;
+  const FIELD_HEIGHT = 806;
   let scale = 1, offX = 0, offY = 0;
 
   function resize(){
-    const r = $('stage').getBoundingClientRect();
+    const r = $('arena').getBoundingClientRect();
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     cv.width = Math.round(r.width*dpr); cv.height = Math.round(r.height*dpr);
     cv.style.width = r.width+'px'; cv.style.height = r.height+'px';
-    scale = Math.min(r.width/W, r.height/H);
-    offX = (r.width - W*scale)/2; offY = (r.height - H*scale)/2;
+    scale = Math.min(r.width/W, r.height/FIELD_HEIGHT);
+    offX = (r.width - W*scale)/2; offY = (r.height - FIELD_HEIGHT*scale)/2;
     ctx.setTransform(dpr*scale,0,0,dpr*scale,dpr*offX,dpr*offY);
   }
   window.addEventListener('resize', resize);
@@ -509,7 +525,7 @@
   const BLOCKER_H = 70;
 
   const G = {
-    running:false, over:false, endsAt:0,
+    running:false, endsAt:0,
     time:MATCH_SECONDS, myScore:0, oppScore:0, myShots:0, oppShots:0, saves:0,
     phase:'mine',
     ball:{x:W/2, y:BALL_Y, sx:0, sy:0, tx:0, ty:0, arc:0, t:0, dur:1, live:false, spin:0, r:BALL_RADIUS},
@@ -536,11 +552,11 @@
   ];
 
   function stagePressure(){
-    return (stageNumber - 1) / (STAGE_COUNT - 1);
+    return Math.min(1, (stageNumber - 1) / (VENUE_COUNT - 1));
   }
 
   function stageLabel(){
-    return `${stageNumber}/${STAGE_COUNT} · ${VENUES[stageNumber - 1].name}`;
+    return `스테이지 ${stageNumber} · ${currentVenue().name}`;
   }
 
   function blockerCount(){
@@ -555,22 +571,22 @@
     return reach + (gloveActive ? GLOVE_REACH : 0);
   }
 
-  // 한 판 전체 누적 (스테이지 넘어가도 유지, 새 도전 시작 시 0으로)
-  const runStats = { goals:0, saves:0, conceded:0, shots:0, matches:0 };
-  let savedThisRun = false;   // 이번 도전에서 점수를 이미 등록했는지
-  function resetRunStats(){
-    runStats.goals = 0; runStats.saves = 0; runStats.conceded = 0;
-    runStats.shots = 0; runStats.matches = 0;
+  function recordStageStats(){
+    runStats.goals += G.myScore;
+    runStats.conceded += G.oppScore;
+    runStats.saves += G.saves;
+    runStats.shots += G.myShots;
+    runStats.matches++;
   }
 
-  function resetMatch(){
+  function resetMatch(preserveSkills){
     clearTimeout(turnTimer);
     clearTimeout(toastTimer);
     hideSkillChoice();
     $('toast').className = 'toast';
     G.time = MATCH_SECONDS; G.myScore = 0; G.oppScore = 0;
     G.myShots = 0; G.oppShots = 0; G.saves = 0;
-    G.over = false;
+    down = aim = null;
     G.particles = []; G.trail = []; G.shake = 0;
     G.me.x = W/2; G.me.tx = W/2; G.me.vx = 0;
     G.opp.x = W/2; G.opp.patrol = 0;
@@ -584,16 +600,18 @@
       player.step = player.motion = player.kick = player.shrink = 0;
       player.size = 1;
     }
-    G.gauge = 0; G.selected = null;
-    G.specials = {};
+    if(!preserveSkills){
+      G.gauge = 0; G.selected = null;
+      G.specials = Object.fromEntries(SPECIALS.map(sp=>[sp.id,
+        (sp.defense ? runStats.saves : runStats.goals) >= sp.unlock]));
+    }
     G.keeperFrozen = 0; G.nearMiss = 0;
     G.fireSlow = G.fireFlash = 0;
     G.fireImpact = G.thunder = null;
     $('matchEffects').textContent = '';
-    buildSpecialBar();
     giveBall('me');
     updateScore();
-    updateClock();
+    refreshGauge();
   }
 
   function giveBall(who){
@@ -673,9 +691,6 @@
       });
       bar.appendChild(b);
     });
-    bar.classList.remove('hide');
-    refreshSpecialBar();
-    refreshGauge();
   }
 
   function refreshGauge(){
@@ -705,7 +720,7 @@
   function unlockSpecials(){
     let got = false;
     SPECIALS.forEach(sp=>{
-      const total = sp.defense ? G.saves : G.myScore;
+      const total = sp.defense ? runStats.saves + G.saves : runStats.goals + G.myScore;
       if(!G.specials[sp.id] && total >= sp.unlock){
         G.specials[sp.id] = true;
         got = true;
@@ -718,14 +733,8 @@
   function setBadge(t, c){ const e=$('turnBadge'); e.textContent=t; e.className='turnbadge '+c; }
   function setHint(t){ $('hint').textContent = t; }
   function updateScore(){
-    $('myScore').textContent = G.myScore;
-    $('oppScore').textContent = G.oppScore;
-  }
-  function updateClock(){
-    const clock = $('clock');
-    const seconds = String(Math.ceil(G.time));
-    if(clock.textContent !== seconds) clock.textContent = seconds;
-    clock.classList.toggle('warn', G.time <= 5);
+    $('myScore').textContent = runStats.goals + G.myScore;
+    $('oppScore').textContent = runStats.conceded + G.oppScore;
   }
 
   function toGame(cx, cy){
@@ -736,14 +745,14 @@
   // ---------- 입력 ----------
   let down = null, aim = null;
   function onDown(e){
-    if(!G.running || G.over) return;
+    if(!G.running) return;
     const p = toGame(e.clientX, e.clientY);
     down = {x:p.x, y:p.y};
     if(G.phase === 'mine') aim = {x:p.x, y:p.y, dx:0, dy:0};
   }
   let lastPt = null;
   function onMove(e){
-    if(!G.running || G.over) return;
+    if(!G.running) return;
     const p = toGame(e.clientX, e.clientY);
     lastPt = {x:p.x, y:p.y};
     if(G.phase === 'mine' && down){
@@ -758,7 +767,7 @@
     }
   }
   function onUp(e){
-    if(!G.running || G.over){ down=null; aim=null; return; }
+    if(!G.running){ down=null; aim=null; return; }
     if(G.phase === 'mine' && down){
       // 스와이프 도중 move 이벤트가 없었어도, 손을 뗀 좌표로 방향을 계산한다
       let dx = 0, dy = 0;
@@ -1043,12 +1052,12 @@
     }
   }
 
-  function submitRunResult(completed, quitRun){
+  function submitRunResult(){
     // 점수 = 도달 스테이지 + 완주 보너스 + 골 + 선방 + 평균골 - 실점
     const avgGoals = runStats.matches ? runStats.goals / runStats.matches : 0;
     const points = Math.max(0, Math.round(
       stageNumber * 100
-      + (completed ? 500 : 0)
+      + (stageNumber > VENUE_COUNT ? 500 : 0)
       + runStats.goals * 10
       + runStats.saves * 15
       + avgGoals * 20
@@ -1057,8 +1066,8 @@
     const score = {
       nickname:myNickname,
       score:stageNumber,
-      opp_score:G.oppScore,
-      result:quitRun ? 'quit' : (completed ? 'win' : 'lose'),
+      opp_score:runStats.conceded,
+      result:'quit',
       difficulty:'단일 도전',
       saves:runStats.saves,
       shots:runStats.shots,
@@ -1123,54 +1132,33 @@
     $('runRankStatus').textContent = '';
   }
 
-  function finish(result, quitRun){
+  function finishRun(){
+    if(!G.running) return;
+    cancelAnimationFrame(animationFrame);
     clearTimeout(turnTimer);
+    clearTimeout(toastTimer);
     hideSkillChoice();
-    G.running = false; G.over = true;
-    $('quitBtn').classList.add('hide');
-    const win = result > 0 && !quitRun;
-    const lost = result < 0 || quitRun === true;
+    G.running = false;
+    $('toast').className = 'toast';
     $('scoreboard').classList.add('hide');
+    $('matchControls').classList.add('hide');
     $('turnBadge').classList.add('hide');
-    $('hint').classList.add('hide');
-    $('gaugewrap').classList.add('hide');
     $('matchEffects').textContent = '';
-    $('specialbar').classList.add('hide');
-    const lastStage = win && stageNumber === STAGE_COUNT;
-    if(win) campaign.best = Math.max(campaign.best, stageNumber);
-    campaign.stage = lost || lastStage ? 1 : win ? stageNumber + 1 : stageNumber;
-    try { localStorage.setItem(CAMPAIGN_KEY, JSON.stringify(campaign)); } catch {}
-    $('ovTitle').textContent = lastStage ? `${STAGE_COUNT} 스테이지 완주!` : win ? '스테이지 클리어!' :
-      lost ? '도전 종료' : '무승부';
+    recordStageStats();
+    $('ovTitle').textContent = '도전 종료';
     $('ovBadge').textContent = stageLabel();
-    // 스테이지를 끝낼 때마다 「다음 경기」와 「끝내기」를 함께 보여 준다
-    const runOver = lost || lastStage || quitRun === true;
-    $('nextBtn').classList.remove('hide');
-    $('nextBtn').textContent = runOver ? '처음부터 다시' : '다음 경기';
+    $('restartBtn').classList.remove('hide');
     $('endRunBtn').classList.remove('hide');
-    $('endRunBtn').textContent = '끝내기';
-    $('ovScore').textContent = G.myScore + ' : ' + G.oppScore;
-    $('ovMyShot').textContent = G.myShots;
-    $('ovSave').textContent = G.saves;
-    $('ovRate').textContent = (G.myShots ? Math.round(G.myScore/G.myShots*100) : 0) + '%';
-    $('ovMsg').textContent = quitRun ? `${stageNumber} 스테이지에서 그만뒀어요. 여기까지의 기록으로 점수를 매겼어요.` :
-      lastStage ? `${STAGE_COUNT}개 경기장을 모두 이겼어요.` :
-      win ? `다음 경기장은 ${VENUES[campaign.stage - 1].name}입니다.` :
-      lost ? `${stageNumber} 스테이지에서 이번 도전이 끝났어요.` : `같은 경기장에서 ${MATCH_SECONDS}초 재경기를 합니다.`;
+    $('ovScore').textContent = `${runStats.goals} : ${runStats.conceded}`;
+    $('ovMyShot').textContent = runStats.shots;
+    $('ovSave').textContent = runStats.saves;
+    $('ovRate').textContent = (runStats.shots ? Math.round(runStats.goals/runStats.shots*100) : 0) + '%';
+    $('ovMsg').textContent = '';
     $('over').classList.remove('hide');
-
-    // 이번 경기 결과를 한 판 누적으로 쌓는다
-    runStats.goals += G.myScore;
-    runStats.conceded += G.oppScore;
-    runStats.saves += G.saves;
-    runStats.shots += G.myShots;
-    runStats.matches += 1;
-
-    if(lost || lastStage){
-      submitRunResult(lastStage, quitRun);   // 점수 계산·전송 (누적값 사용)
-      savedThisRun = true;
-      resetRunStats();              // 전송 뒤 초기화
-    }
+    submitRunResult();
+    for(const key of Object.keys(runStats)) runStats[key] = 0;
+    campaign.stage = 1;
+    saveCampaign();
   }
 
   function showToast(t,c){
@@ -1188,7 +1176,7 @@
   // ---------- 그리기 ----------
   const backdrop = document.createElement('canvas');
   backdrop.width = W;
-  backdrop.height = H;
+  backdrop.height = FIELD_HEIGHT;
   const scenery = backdrop.getContext('2d');
   let paintedVenue;
 
@@ -1253,19 +1241,39 @@
         sceneryRect(accent, mast-2, 4, 4, 44);
       }
     }
+  }
+
+  function drawCrowd(venue){
+    const shirts = [venue.accent, '#557ec0', venue.trim, '#e18b70', '#76b79b', '#edca77'];
+    const skin = ['#f1bb92', '#a66c50', '#d08e64', '#764a39'];
+    const hair = ['#29243a', '#3e2b29', '#623f35', '#917151'];
     for(let side = 0; side < 2; side++){
       scenery.save();
       if(side){ scenery.translate(W, 0); scenery.scale(-1, 1); }
-      sceneryRect(frame, 0, 80, 43, 719);
-      for(let y = 93; y < 786; y += 34){
-        sceneryRect(venue.stand, 0, y, 36, 27);
-        for(let row = 0; row < venue.tiers; row++){
-          const x = 6 + row*7;
-          sceneryRect(row%2 ? trim : accent, x, y+4, 4, 5);
-          sceneryRect(accent, x, y+15, 4, 5);
+      sceneryRect(venue.frame, 0, 80, 45, 721);
+      sceneryRect(venue.stand, 0, 84, 38, 715);
+      for(let row = 0; row < 32; row++){
+        const y = 88 + row*22;
+        sceneryRect('#14252365', 0, y+18, 38, 3);
+        for(let seat = 0; seat < 3; seat++){
+          const seed = (row*31 + seat*23 + side*11 + stageSlot()*7) % 53;
+          const x = 2 + seat*12;
+          const top = y + seed%3;
+          const face = skin[seed%skin.length];
+          const shirt = shirts[seed%shirts.length];
+          sceneryRect('#172725', x, top+14, 10, 3);
+          if(seed%13 === 0) continue;
+          sceneryRect(hair[seed%hair.length], x+3, top, 6, 5);
+          sceneryRect(face, x+4, top+3, 5, 4);
+          sceneryRect('#332929', x+7, top+4, 1, 1);
+          sceneryRect(shirt, x+2, top+7, 8, 5);
+          sceneryRect(face, x, top+(seed%4 ? 8 : 4), 2, 5);
+          sceneryRect(face, x+10, top+(seed%3 ? 8 : 4), 2, 5);
+          sceneryRect('#293753', x+2, top+12, 3, 4);
+          sceneryRect('#293753', x+7, top+12, 3, 4);
         }
       }
-      sceneryRect(accent, 38, 82, 3, 715);
+      sceneryRect(venue.trim, 41, 81, 2, 720);
       scenery.restore();
     }
   }
@@ -1296,23 +1304,13 @@
   function drawStreet(venue){
     const village = venue.setting === 'village';
     sceneryRect(venue.frame, 0, 61, W, 26);
-    sceneryRect(venue.frame, 0, 80, 47, 720);
-    sceneryRect(venue.frame, W-47, 80, 47, 720);
     if(village){
       sceneryShape('#3a5852', [[0,42],[75,11],[158,37],[230,5],[337,42],[430,13],[W,36],[W,79],[0,79]]);
       for(let i = 0; i < 5; i++) drawHanok(9+i*105, 23+i%2*7, 83);
-      for(let i = 0; i < 5; i++){
-        drawHanok(-4, 117+i*139, 52);
-        drawHanok(W-48, 184+i*125, 52);
-      }
     } else {
       const signs = ['카페','분식','사진','상점','레코드'];
       const lamps = ['#ff81bc','#88e5ff','#ffc88d'];
       for(let i = 0; i < 8; i++) drawMyeongdongShop(i*66+2, 5 + i%3*5, 62, signs[i%signs.length], lamps[i%lamps.length]);
-      for(let i = 0; i < 7; i++){
-        drawMyeongdongShop(-4, 112+i*91, 48, signs[i%signs.length], lamps[i%lamps.length]);
-        drawMyeongdongShop(W-44, 153+i*90, 48, signs[(i+2)%signs.length], lamps[(i+1)%lamps.length]);
-      }
       for(let x = 62; x < 157; x += 16){
         sceneryRect('#adb4c7', x, 777, 8, 17);
         sceneryRect('#adb4c7', W-x-8, 777, 8, 17);
@@ -1321,10 +1319,10 @@
   }
 
   function venueBackdrop(){
-    const venue = VENUES[stageNumber - 1];
+    const venue = currentVenue();
     if(paintedVenue === venue) return backdrop;
     paintedVenue = venue;
-    sceneryRect(venue.sky, 0, 0, W, H);
+    sceneryRect(venue.sky, 0, 0, W, FIELD_HEIGHT);
     const turf = scenery.createLinearGradient(0, 78, 0, 805);
     turf.addColorStop(0, '#162b28');
     turf.addColorStop(.49, venue.pitch);
@@ -1340,14 +1338,8 @@
     scenery.strokeRect(75,624,W-150,173);
     if(venue.setting) drawStreet(venue);
     else drawStands(venue);
-
-    sceneryRect(venue.frame, 0, 803, W, 117);
+    drawCrowd(venue);
     sceneryRect(venue.accent, 0, 803, W, 3);
-    sceneryRect('#111a24', 63, 814, W-126, 31);
-    scenery.fillStyle = venue.trim;
-    scenery.font = `800 15px ${CANVAS_FONT}`;
-    scenery.textAlign = 'center';
-    scenery.fillText(venue.sign, W/2, 835);
     return backdrop;
   }
 
@@ -1730,9 +1722,12 @@
     G.lastT = now;
 
     G.time = Math.max(0, Math.min(MATCH_SECONDS,(G.endsAt-now-pausedMs)/1000));
-    updateClock();
-    if(G.time === 0){
-      finish(G.myScore - G.oppScore);
+    if(G.time === 0 && !G.ball.live){
+      recordStageStats();
+      stageNumber++;
+      prepareStage(now, true);
+      showToast(`스테이지 ${stageNumber}`, 'info');
+      animationFrame = requestAnimationFrame(loop);
       return;
     }
     if(G.skillChoice){
@@ -1877,33 +1872,37 @@
     drawParticles();
     ctx.restore();
 
-    requestAnimationFrame(loop);
+    animationFrame = requestAnimationFrame(loop);
+  }
+
+  function prepareStage(now, preserveSkills){
+    campaign.stage = stageNumber;
+    campaign.best = Math.max(campaign.best, stageNumber);
+    saveCampaign();
+    oppIdx = stageOpponent();
+    $('opponentName').textContent = oppPlayer().name;
+    $('matchVenue').textContent = stageLabel();
+    G.lastT = now;
+    G.endsAt = now + MATCH_SECONDS*1000;
+    resetMatch(preserveSkills);
   }
 
   function start(){
     if(G.running) return;
     clearRankStatus();
-    savedThisRun = false;
     stageNumber = campaign.stage;
     enableMatchAudio();
-    oppIdx = stageOpponent();
-    $('opponentName').textContent = oppPlayer().name;
     $('pick').classList.add('hide');
     $('over').classList.add('hide');
     $('scoreboard').classList.remove('hide');
-    $('turnBadge').classList.remove('hide');
-    $('hint').classList.remove('hide');
-    $('gaugewrap').classList.remove('hide');
-    $('matchVenue').textContent = stageLabel();
-    resetMatch();
+    $('matchControls').classList.remove('hide');
     G.running = true;
-    $('quitBtn').classList.remove('hide');
-    G.lastT = performance.now();
-    G.endsAt = G.lastT + MATCH_SECONDS*1000;
-    requestAnimationFrame(loop);
+    prepareStage(performance.now(), false);
+    animationFrame = requestAnimationFrame(loop);
   }
 
   function openSetup(focusCharacter){
+    showCurrentVenue();
     $('titleScreen').classList.add('hide');
     $('pick').classList.remove('hide');
     $('pick').scrollTop = 0;
@@ -1943,7 +1942,7 @@
     $('enterBtn').focus();
   });
   $('rankBtn').addEventListener('click', ()=>{
-    $('bestStage').textContent = `${campaign.best} / ${STAGE_COUNT}`;
+    $('bestStage').textContent = campaign.best ? `스테이지 ${campaign.best}` : '기록 없음';
     openTitlePanel('rankPanel','랭킹');
     loadOnline();
   });
@@ -1959,25 +1958,13 @@
   $('startBtn').addEventListener('click', start);
   $('skipSkillBtn').addEventListener('click', ()=>completeSkillChoice());
   $('quitBtn').addEventListener('click', ()=>{
-    if(!G.running || G.over) return;
+    if(!G.running) return;
     if(!confirm('지금 그만두면 여기까지의 기록으로 점수가 등록돼요. 그만둘까요?')) return;
-    finish(G.myScore - G.oppScore, true);
+    finishRun();
   });
-  $('nextBtn').addEventListener('click', start);
+  $('restartBtn').addEventListener('click', start);
   $('endRunBtn').addEventListener('click', ()=>{
-    // 승리로 이어가던 중 끝내기를 누르면, 여기까지의 기록으로 점수를 등록한다
-    if(!savedThisRun){
-      submitRunResult(false, true);
-      savedThisRun = true;
-      resetRunStats();
-    }
     $('over').classList.add('hide');
-    $('scoreboard').classList.add('hide');
-    $('turnBadge').classList.add('hide');
-    $('hint').classList.add('hide');
-    $('gaugewrap').classList.add('hide');
-    $('specialbar').classList.add('hide');
-    $('matchVenue').textContent = '';
     $('pick').classList.add('hide');
     $('titleScreen').classList.remove('hide');
     clearRankStatus();
@@ -1992,7 +1979,7 @@
     clearRankStatus();
     $('ovTitle').textContent = '하는 법';
     $('ovBadge').textContent = '1:1 대전';
-    $('nextBtn').classList.add('hide');
+    $('restartBtn').classList.add('hide');
     $('endRunBtn').classList.add('hide');
     $('ovScore').textContent = '나 : 상대';
     $('ovMyShot').textContent='-'; $('ovSave').textContent='-'; $('ovRate').textContent='-';
@@ -2005,14 +1992,15 @@
       '6. 4골부터 불덩이가 떨어집니다. 8 스테이지부터는 3골째에 시작돼요. 두 개가 동시에 올 때 맞으면 5초간 느려집니다.\n' +
       '7. 가끔 천둥이 치면 수비 중인 선수가 잠깐 작아집니다.\n' +
       '8. 게이지가 100%면 경기 시간이 잠깐 멈추고 3초간 스킬을 고를 수 있어요. 첫 선방으로 열리는 수호장갑은 미리 준비하거나 상대 공이 날아올 때 누를 수 있습니다.\n' +
-      `9. ${MATCH_SECONDS}초 뒤 앞서면 다음 경기장으로 가요. 지면 도전이 끝나고, 비기면 같은 경기장에서 다시 합니다. ${STAGE_COUNT}경기를 모두 이기면 완주예요.`;
+      '9. 경기장이 자동으로 바뀌고, 점수와 해금한 스킬은 계속 이어져요. 그만두기를 누르면 랭킹에 기록돼요.';
     $('over').classList.remove('hide');
   });
 
+  buildSpecialBar();
   showCurrentVenue();
   resize();
 
-  // 웹폰트가 늦게 도착하면 경기장 간판과 미리보기를 새 폰트로 다시 그린다
+  // 웹폰트가 로드되면 명동 간판과 미리보기를 다시 그린다
   if(document.fonts && document.fonts.ready){
     document.fonts.ready.then(()=>{
       paintedVenue = null;
