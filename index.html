@@ -145,6 +145,11 @@
   .match-effects:empty{display:none}
   .specialbar{position:absolute;left:0;right:0;bottom:6px;z-index:7;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;
     padding:0 8px;pointer-events:none}
+  .skill-choice{position:absolute;bottom:95px;left:50%;transform:translateX(-50%);z-index:8;
+    display:flex;align-items:center;gap:9px;padding:6px 8px 6px 12px;white-space:nowrap;
+    background:#102c25f0;border:1px solid #72d495;border-radius:10px;color:#dcffe4;font-size:12px;font-weight:800}
+  .skill-choice button{width:auto;padding:5px 8px;border:1px solid #4eae77;border-radius:6px;
+    background:#193d33;color:#d5ffe5;font-size:11px}
   .spbtn{pointer-events:auto;border:2px solid rgba(255,255,255,.18);border-radius:14px;
     background:rgba(9,20,14,.86);color:var(--ink);font:inherit;font-weight:800;font-size:clamp(10px,2.8vw,12px);
     padding:6px 2px;min-width:0;min-height:53px;cursor:pointer;line-height:1.2;text-align:center;
@@ -232,7 +237,7 @@
 
   <div class="scoreboard hide" id="scoreboard">
     <div class="sb"><span>나</span><b id="myScore">0</b></div>
-    <div class="clock" id="clock">30</div>
+    <div class="clock" id="clock">45</div>
     <div class="sb"><b id="oppScore">0</b><span id="opponentName" title="상대 선수">상대</span></div>
     <div class="match-venue" id="matchVenue"></div>
   </div>
@@ -241,6 +246,10 @@
   <div class="gaugewrap hide" id="gaugewrap"><i id="gaugefill"></i></div>
   <div class="match-effects" id="matchEffects"></div>
   <div class="specialbar hide" id="specialbar"></div>
+  <div class="skill-choice hide" id="skillChoice">
+    <span id="skillChoiceText"></span>
+    <button id="skipSkillBtn" type="button">건너뛰기</button>
+  </div>
   <style>
   .quit-btn{position:fixed !important;top:8px;right:8px;left:auto !important;bottom:auto !important;
     width:auto !important;min-width:0 !important;max-width:none !important;
@@ -335,10 +344,21 @@
     {name:'한옥마을', sign:'한옥마을', accent:'#ffd28f', trim:'#f8ead5', stand:'#784a34', frame:'#3e4d42',
       sky:'#4b675d', pitch:'#636346', setting:'village'},
     {name:'명동', sign:'명동', accent:'#ff81bc', trim:'#88e5ff', stand:'#533e68', frame:'#24263f',
-      sky:'#16182e', pitch:'#39415a', setting:'street'}
+      sky:'#16182e', pitch:'#39415a', setting:'street'},
+    {name:'맨유 경기장 · 야간전', sign:'OLD TRAFFORD · NIGHT MATCH', accent:'#ff8e62', trim:'#ffe6ad',
+      stand:'#602537', frame:'#312137', sky:'#231b37', pitch:'#215948', roof:'truss', tiers:4},
+    {name:'레알 마드리드 경기장 · 야간전', sign:'BERNABÉU · NIGHT MATCH', accent:'#e5eeff', trim:'#9ebcff',
+      stand:'#394569', frame:'#28334e', sky:'#151a31', pitch:'#214e4b', roof:'bands', tiers:4},
+    {name:'리버풀 경기장 · 야간전', sign:'ANFIELD · NIGHT MATCH', accent:'#ff6164', trim:'#fbd393',
+      stand:'#67273a', frame:'#462237', sky:'#252033', pitch:'#3c6847', roof:'kop', tiers:4},
+    {name:'맨시티 경기장 · 야간전', sign:'ETIHAD · NIGHT MATCH', accent:'#7ce1ff', trim:'#dcfff7',
+      stand:'#285777', frame:'#193643', sky:'#182b52', pitch:'#1d5d5d', roof:'masts', tiers:4},
+    {name:'월드컵경기장 · 결승', sign:'SEOUL WORLD CUP STADIUM · FINAL', accent:'#ffd87b', trim:'#fffbce',
+      stand:'#356558', frame:'#394259', sky:'#32274c', pitch:'#386b40', roof:'peaks', tiers:4}
   ];
   const STAGE_COUNT = VENUES.length;
-  const MATCH_SECONDS = 30;
+  const MATCH_SECONDS = 45;
+  const SKILL_CHOICE_MS = 3000;
   const CAMPAIGN_KEY = 'headshoot.campaign30';
   const SOUND_KEY = 'headshoot.soundEnabled';
   const NICK_KEY = 'headshoot.nickname';
@@ -462,7 +482,7 @@
   // 선수 발 위치 (골대 앞, 경기장 안쪽)
   const MY_FOOT  = H - 252;        // 내 캐릭터 발
   const OPP_FOOT = TOP.y1 + 104;  // 상대 캐릭터 발
-  const MY_H = 150, OPP_H = 132;
+  const MY_H = 111, OPP_H = 99;
   const BALL_Y = MY_FOOT + 2;     // 내 공 위치(발 앞)
   const BLOCKER_GOALS = 3;
   const FIREBALL_GOALS = 4;
@@ -473,23 +493,23 @@
   const THUNDER_FLASH_TIME = 0.32;
   const GLOVE_TIME = 1;
   const GLOVE_REACH = 44;
-  const BLOCKER_FOOT = OPP_FOOT + 94;
+  const BLOCKER_H = 70;
 
   const G = {
     running:false, over:false, endsAt:0,
     time:MATCH_SECONDS, myScore:0, oppScore:0, myShots:0, oppShots:0, saves:0,
     phase:'mine',
     ball:{x:W/2, y:BALL_Y, sx:0, sy:0, tx:0, ty:0, arc:0, t:0, dur:1, live:false, spin:0, r:BALL_RADIUS},
-    me:{x:W/2, tx:W/2, vx:0, w:74, step:0, motion:0, kick:0, size:1, shrink:0},
+    me:{x:W/2, tx:W/2, vx:0, w:58, step:0, motion:0, kick:0, size:1, shrink:0},
     opp:{x:W/2, patrol:0, speed:0, step:0, motion:0, kick:0, size:1, shrink:0},
-    blocker:{x:W/2},
+    blockers:[{x:W/2,footY:OPP_FOOT+90},{x:W/2,footY:OPP_FOOT+164},{x:W/2,footY:OPP_FOOT+238}],
     rebound:null,
     fireball:null, fireSlow:0, fireFlash:0, fireImpact:null, thunder:null,
     trail:[], particles:[], shake:0, lastT:0, aiDelay:0,
     // 특수 슛
-    gauge:0, gaugeMax:100, selected:null,
+    gauge:0, gaugeMax:100, selected:null, skillChoice:null,
     specials:{},
-    keeperFrozen:0, nearMiss:0, gloveTime:0, gloveImpact:0,
+    keeperFrozen:0, nearMiss:0, gloveTime:0, gloveImpact:0, gloveQueued:false,
     goldZoneX:TOP.cx
   };
 
@@ -510,8 +530,11 @@
     return `${stageNumber}/${STAGE_COUNT} · ${VENUES[stageNumber - 1].name}`;
   }
 
-  function hasBlocker(){
-    return G.myScore >= BLOCKER_GOALS || (stageNumber >= 5 && G.myScore >= 2);
+  function blockerCount(){
+    if(stageNumber >= 12) return 3;
+    if(stageNumber >= 8) return 2;
+    if(stageNumber >= 4 || G.myScore >= BLOCKER_GOALS) return 1;
+    return 0;
   }
 
   function mySaveReach(gloveActive = G.gloveTime > 0){
@@ -530,6 +553,7 @@
   function resetMatch(){
     clearTimeout(turnTimer);
     clearTimeout(toastTimer);
+    hideSkillChoice();
     $('toast').className = 'toast';
     G.time = MATCH_SECONDS; G.myScore = 0; G.oppScore = 0;
     G.myShots = 0; G.oppShots = 0; G.saves = 0;
@@ -538,6 +562,11 @@
     G.me.x = W/2; G.me.tx = W/2; G.me.vx = 0;
     G.opp.x = W/2; G.opp.patrol = 0;
     G.opp.speed = (1.6 + stagePressure()*2.6) * oppPlayer().speed;
+    const availableDefenders = PLAYERS.filter(player=>player !== PLAYERS[chosen] && player !== oppPlayer());
+    G.blockers.forEach((defender,i)=>{
+      defender.x = TOP.cx;
+      defender.sprite = availableDefenders[(stageNumber+i)%availableDefenders.length].img;
+    });
     for(const player of [G.me, G.opp]){
       player.step = player.motion = player.kick = player.shrink = 0;
       player.size = 1;
@@ -562,6 +591,7 @@
     G.rebound = null;
     G.fireball = null;
     G.gloveTime = G.gloveImpact = 0;
+    G.gloveQueued = false;
     G.trail = [];
     G.me.tx = G.me.x; G.me.vx = 0;
     if(who === 'me'){
@@ -570,14 +600,40 @@
       b.x = G.me.x; b.y = BALL_Y;
       setBadge('내 공', 'me');
       setHint(b.r > BALL_RADIUS ? '큰 공은 골대 안쪽으로!' : '황금 구역에 넣으면 특수슛 충전!');
+      if(!G.selected && beginSkillChoice(false)) return;
     } else {
       G.phase = 'theirTurn';
       b.x = G.opp.x; b.y = OPP_FOOT - 2;
       setBadge('상대 공', 'them');
       setHint('좌우로 끌어서 막으세요');
-      G.aiDelay = (1.58 - stagePressure()*0.82) * (0.57 + Math.random()*0.85);
+      G.aiDelay = (1.72 - stagePressure()*0.88) * (0.57 + Math.random()*0.85);
     }
     refreshSpecialBar();
+  }
+
+  function beginSkillChoice(defense){
+    if(!G.running || G.gauge < G.gaugeMax ||
+       !SPECIALS.some(skill=>Boolean(skill.defense) === defense && G.specials[skill.id])) return false;
+    G.skillChoice = {defense,until:performance.now()+SKILL_CHOICE_MS};
+    G.endsAt += SKILL_CHOICE_MS;
+    $('skillChoiceText').textContent = `${defense ? '수비' : '공격'} 스킬 선택 · 3초`;
+    $('skillChoice').classList.remove('hide');
+    refreshSpecialBar();
+    return true;
+  }
+
+  function hideSkillChoice(){
+    G.skillChoice = null;
+    $('skillChoice').classList.add('hide');
+  }
+
+  function completeSkillChoice(now = performance.now()){
+    const choice = G.skillChoice;
+    if(!choice) return;
+    G.endsAt -= Math.max(0, choice.until-now);
+    hideSkillChoice();
+    if(choice.defense) aiShoot();
+    else refreshSpecialBar();
   }
 
   function buildSpecialBar(){
@@ -591,14 +647,16 @@
       b.addEventListener('click', ()=>{
         if(b.disabled || !G.running) return;
         if(sp.defense){
-          G.gloveTime = GLOVE_TIME;
+          if(G.skillChoice?.defense) G.gloveQueued = true;
+          else G.gloveTime = GLOVE_TIME;
           G.gauge = 0;
           G.selected = null;
           refreshGauge();
         } else {
           G.selected = (G.selected === sp.id) ? null : sp.id;
         }
-        refreshSpecialBar();
+        if(G.skillChoice) completeSkillChoice();
+        else refreshSpecialBar();
       });
       bar.appendChild(b);
     });
@@ -618,13 +676,15 @@
       const sp = SPECIALS.find(x=>x.id === b.dataset.id);
       const unlocked = G.specials[sp.id];
       const ready = unlocked && G.gauge >= G.gaugeMax;
-      const active = sp.defense ? G.gloveTime > 0 : G.selected === sp.id;
-      const available = !sp.defense || (G.phase === 'flyingDown' && G.ball.live);
+      const active = sp.defense ? G.gloveTime > 0 || G.gloveQueued : G.selected === sp.id;
+      const choosingDefense = G.skillChoice?.defense === true;
+      const available = sp.defense ? choosingDefense || (G.phase === 'flyingDown' && G.ball.live) : !choosingDefense;
       b.disabled = !ready || !available || (sp.defense && active);
       b.classList.toggle('on', active);
       const requirement = sp.defense ? `선방 ${sp.unlock}회` : `골 ${sp.unlock}개 해금`;
-      const status = !unlocked ? requirement : active ? (sp.defense ? '수비 중!' : '선택됨 · 슛!') :
-        !ready ? `충전 ${Math.floor(G.gauge)}%` : sp.defense ? (available ? '눌러서 막기' : '수비 때 사용') : '눌러서 선택';
+      const status = !unlocked ? requirement : active ? (sp.defense ? (G.gloveQueued ? '준비 완료' : '수비 중!') : '선택됨 · 슛!') :
+        !ready ? `충전 ${Math.floor(G.gauge)}%` : sp.defense ?
+          (choosingDefense ? '미리 준비' : available ? '눌러서 막기' : '수비 때 사용') : '눌러서 선택';
       b.innerHTML = `<span class="skill-icon" aria-hidden="true">${sp.icon}</span>${sp.name}<small>${status}</small>`;
     });
   }
@@ -711,6 +771,7 @@
 
   // ---------- 슛 ----------
   function myShoot(nx, power){
+    if(G.skillChoice) completeSkillChoice();
     const b = G.ball;
     G.myShots++;
     G.me.kick = 0.32;
@@ -749,25 +810,49 @@
     maybeThunder(G.opp, OPP_FOOT);
   }
 
+  function incomingBend(progress){
+    return Math.sin(progress*Math.PI)*progress*1.65;
+  }
+
+  function chooseOpponentTarget(ball, style, pressure){
+    const spread = BOT.w/2 - ball.r - 7;
+    if(Math.random() > 0.58 + pressure*0.4) return BOT.cx + (Math.random()*2-1)*spread;
+    const line = MY_FOOT - 27*G.me.size;
+    let low = 0, high = 1;
+    for(let i=0;i<9;i++){
+      const mid = (low+high)/2;
+      const height = ball.sy + (ball.ty-ball.sy)*mid - Math.sin(mid*Math.PI)*ball.arc;
+      if(height < line) low = mid;
+      else high = mid;
+    }
+    const predicted = G.me.x + (G.me.tx-G.me.x)*(0.65+pressure*0.15) + G.me.vx*0.07;
+    const curve = style === 'curve' ? incomingBend(high)*(58 + pressure*36) : 0;
+    let target = BOT.cx;
+    let bestGap = -Infinity;
+    for(const side of [-1,1]){
+      const x = BOT.cx + side*spread*(0.84+Math.random()*0.16);
+      const contact = ball.sx + (x-ball.sx)*high - side*curve;
+      const gap = Math.abs(contact-predicted) + Math.random()*9;
+      if(gap > bestGap){
+        target = x;
+        bestGap = gap;
+      }
+    }
+    return target;
+  }
+
   function aiShoot(){
     const b = G.ball;
     G.oppShots++;
     G.opp.kick = 0.32;
     const pressure = stagePressure();
-    const predicted = G.me.x + (G.me.tx - G.me.x) * 0.65;
-    const side = Math.abs(predicted - BOT.cx) < 12 ? (Math.random() < 0.5 ? -1 : 1) :
-                 predicted < BOT.cx ? 1 : -1;
-    const spread = BOT.w/2 - b.r - 7;
-    const aimChance = 0.47 + pressure*0.48;
-    const tx = Math.random() < aimChance ? BOT.cx + side * spread * (0.72 + Math.random()*0.28) :
-               BOT.cx + (Math.random()*2 - 1) * spread;
     const styles = ['drive', 'curve', 'lob'];
     const style = Math.random() < 0.45 ? oppPlayer().shot : styles[Math.floor(Math.random()*styles.length)];
     b.sx = b.x = G.opp.x; b.sy = b.y = OPP_FOOT - 2;
-    b.tx = tx;
     b.ty = BOT.y0 + 30 + Math.random()*50;
     b.arc = style === 'lob' ? 120 : style === 'drive' ? 12 : 55;
     b.dur = (style === 'drive' ? 0.83 : style === 'curve' ? 1.02 : 1.23) - pressure*0.15 + Math.random()*0.16;
+    const tx = b.tx = chooseOpponentTarget(b,style,pressure);
     b.curveAmp = style === 'curve' ? (tx < BOT.cx ? 1 : -1) * (58 + pressure*36) : 0;
     b.t = 0; b.live = true; b.spin = (tx > b.sx ? 1 : -1)*4;
     G.phase = 'flyingDown';
@@ -851,7 +936,7 @@
     if(defender){
       playMatchSound('save');
       deflect(defender, 1);
-      showToast(defender === G.blocker ? '추가 수비수가 막았다!' : '골키퍼 선방!','save');
+      showToast(defender === G.opp ? '골키퍼 선방!' : '추가 수비수가 막았다!','save');
       burst(b.x,b.y,'#e7f5ee',22); G.shake=7;
       G.gauge = Math.min(G.gaugeMax, G.gauge + 20);
     } else if(result !== 'goal'){
@@ -883,6 +968,7 @@
     const margin = Math.abs(b.x - G.me.x) - mySaveReach();
     const gloveSave = saved && G.gloveTime > 0;
     G.gloveTime = 0;
+    G.gloveQueued = false;
 
     if(saved){
       playMatchSound('save');
@@ -1026,6 +1112,7 @@
 
   function finish(result, quitRun){
     clearTimeout(turnTimer);
+    hideSkillChoice();
     G.running = false; G.over = true;
     $('quitBtn').classList.add('hide');
     const win = result > 0 && !quitRun;
@@ -1040,7 +1127,7 @@
     if(win) campaign.best = Math.max(campaign.best, stageNumber);
     campaign.stage = lost || lastStage ? 1 : win ? stageNumber + 1 : stageNumber;
     try { localStorage.setItem(CAMPAIGN_KEY, JSON.stringify(campaign)); } catch {}
-    $('ovTitle').textContent = lastStage ? '10 스테이지 완주!' : win ? '스테이지 클리어!' :
+    $('ovTitle').textContent = lastStage ? `${STAGE_COUNT} 스테이지 완주!` : win ? '스테이지 클리어!' :
       lost ? '도전 종료' : '무승부';
     $('ovBadge').textContent = stageLabel();
     // 스테이지를 끝낼 때마다 「다음 경기」와 「끝내기」를 함께 보여 준다
@@ -1054,9 +1141,9 @@
     $('ovSave').textContent = G.saves;
     $('ovRate').textContent = (G.myShots ? Math.round(G.myScore/G.myShots*100) : 0) + '%';
     $('ovMsg').textContent = quitRun ? `${stageNumber} 스테이지에서 그만뒀어요. 여기까지의 기록으로 점수를 매겼어요.` :
-      lastStage ? '맨유 경기장부터 명동까지 모두 이겼어요.' :
+      lastStage ? `${STAGE_COUNT}개 경기장을 모두 이겼어요.` :
       win ? `다음 경기장은 ${VENUES[campaign.stage - 1].name}입니다.` :
-      lost ? `${stageNumber} 스테이지에서 이번 도전이 끝났어요.` : '같은 경기장에서 30초 재경기를 합니다.';
+      lost ? `${stageNumber} 스테이지에서 이번 도전이 끝났어요.` : `같은 경기장에서 ${MATCH_SECONDS}초 재경기를 합니다.`;
     $('over').classList.remove('hide');
 
     // 이번 경기 결과를 한 판 누적으로 쌓는다
@@ -1610,17 +1697,37 @@
     player.kick = Math.max(0, player.kick - dt);
   }
 
+  function interceptingDefender(ball, previousX, previousY, count){
+    for(let i=count-1;i>=0;i--){
+      const defender = G.blockers[i];
+      const line = defender.footY-17;
+      if(previousY <= line || ball.y > line) continue;
+      const atLine = (previousY-line)/(previousY-ball.y);
+      const x = previousX + (ball.x-previousX)*atLine;
+      if(Math.abs(x-defender.x) < 21) return defender;
+    }
+    return null;
+  }
+
   // ---------- 루프 ----------
   function loop(now){
     if(!G.running) return;
-    const dt = Math.max(0, Math.min((now - G.lastT)/1000, 0.05));
+    const pausedMs = G.skillChoice ? Math.max(0,G.skillChoice.until-now) : 0;
+    const dt = pausedMs > 0 ? 0 : Math.max(0, Math.min((now - G.lastT)/1000, 0.05));
     G.lastT = now;
 
-    G.time = Math.max(0, Math.min(MATCH_SECONDS,(G.endsAt-now)/1000));
+    G.time = Math.max(0, Math.min(MATCH_SECONDS,(G.endsAt-now-pausedMs)/1000));
     updateClock();
     if(G.time === 0){
       finish(G.myScore - G.oppScore);
       return;
+    }
+    if(G.skillChoice){
+      if(pausedMs === 0) completeSkillChoice(now);
+      else {
+        const text = `${G.skillChoice.defense ? '수비' : '공격'} 스킬 선택 · ${Math.ceil(pausedMs/1000)}초`;
+        if($('skillChoiceText').textContent !== text) $('skillChoiceText').textContent = text;
+      }
     }
 
     updateHazards(dt);
@@ -1658,22 +1765,27 @@
       o.x = TOP.cx + Math.sin(o.patrol)*olim;
     }
     animateMovement(o, o.x - oldOppX, oppPlayer().stride, dt);
-    G.blocker.x = TOP.cx - (o.x - TOP.cx) * 0.9;
+    const count = blockerCount();
+    G.blockers[0].x = TOP.cx - (o.x - TOP.cx) * 0.92;
+    const elapsed = MATCH_SECONDS-G.time;
+    G.blockers[1].x = TOP.cx + Math.sin(elapsed*(2.05 + stagePressure()) + 1.25)*86;
+    G.blockers[2].x = TOP.cx + Math.sin(elapsed*(1.55 + stagePressure()) + 3.95)*93;
 
     if(G.phase === 'theirTurn'){
       G.ball.x = o.x;
       G.aiDelay -= dt;
-      if(G.aiDelay <= 0) aiShoot();
+      if(!G.skillChoice && G.aiDelay <= 0 && !beginSkillChoice(true)) aiShoot();
     }
 
     const b = G.ball;
     if(b.live){
+      const previousX = b.x;
       const prevY = b.y;
       b.t += dt;
       const p = Math.min(b.t/b.dur, 1);
       const bend = Math.sin(p*Math.PI);
       const sweep = b.special === 'penguin' ? Math.sin(p*Math.PI*2) :
-        G.phase === 'flyingDown' ? bend * p * 1.65 : bend;
+        G.phase === 'flyingDown' ? incomingBend(p) : bend;
       const curve = (b.curveAmp || 0) * sweep;
       b.x = b.sx + (b.tx-b.sx)*p + curve;
       b.y = b.sy + (b.ty-b.sy)*p - Math.sin(p*Math.PI)*b.arc;
@@ -1681,14 +1793,19 @@
       G.trail.push({x:b.x, y:b.y, p});
       if(G.trail.length > 16) G.trail.shift();
 
-      const keeperHalf = (33 + stagePressure()*12) * o.size * (b.special === 'power' ? 0.45 : 1);
-      const keeperLine = OPP_FOOT - 28*o.size;
-      const myLine = MY_FOOT - 36*G.me.size;
+      if(G.gloveQueued && G.phase === 'flyingDown' && p >= 0.25){
+        G.gloveQueued = false;
+        G.gloveTime = GLOVE_TIME;
+        refreshSpecialBar();
+      }
+      const keeperHalf = (27 + stagePressure()*13) * o.size * (b.special === 'power' ? 0.45 : 1);
+      const keeperLine = OPP_FOOT - 22*o.size;
+      const myLine = MY_FOOT - 27*G.me.size;
       const canSave = b.y >= myLine && (prevY < myLine || (G.gloveTime > 0 && p < 1));
       const bypassBlocker = b.special === 'power' || b.special === 'penguin';
-      if(G.phase === 'flyingUp' && hasBlocker() && !bypassBlocker &&
-         prevY > BLOCKER_FOOT - 24 && b.y <= BLOCKER_FOOT - 24 && Math.abs(b.x - G.blocker.x) < 27){
-        resolveUp(G.blocker);
+      const blocker = G.phase === 'flyingUp' && !bypassBlocker && interceptingDefender(b, previousX, prevY, count);
+      if(blocker){
+        resolveUp(blocker);
       } else if(G.phase === 'flyingUp' && prevY > keeperLine && b.y <= keeperLine &&
                 Math.abs(b.x - o.x) < keeperHalf){
         resolveUp(o);
@@ -1729,12 +1846,12 @@
 
     // 상대 캐릭터 (위, 아래를 봄)
     drawSprite(oppPlayer().img, G.opp.x, OPP_FOOT, OPP_H, true, G.opp);
-    if(hasBlocker()){
-      const x = G.blocker.x;
+    for(let i=0;i<count;i++){
+      const defender = G.blockers[i];
+      const {x, footY} = defender;
       ctx.fillStyle = '#ffd166';
-      ctx.beginPath(); ctx.ellipse(x, BLOCKER_FOOT + 3, 23, 6, 0, 0, Math.PI*2); ctx.fill();
-      const blockerPlayer = PLAYERS.find(player => player !== oppPlayer() && player !== PLAYERS[chosen]);
-      drawSprite(blockerPlayer.img, x, BLOCKER_FOOT, 96, false, G.blocker);
+      ctx.beginPath(); ctx.ellipse(x, footY+3, 17, 5, 0, 0, Math.PI*2); ctx.fill();
+      drawSprite(defender.sprite, x, footY, BLOCKER_H, false, defender);
     }
 
     // 내 캐릭터
@@ -1827,6 +1944,7 @@
   });
 
   $('startBtn').addEventListener('click', start);
+  $('skipSkillBtn').addEventListener('click', ()=>completeSkillChoice());
   $('quitBtn').addEventListener('click', ()=>{
     if(!G.running || G.over) return;
     if(!confirm('지금 그만두면 여기까지의 기록으로 점수가 등록돼요. 그만둘까요?')) return;
@@ -1870,11 +1988,11 @@
       '2. 화면을 좌우로 끌면 내 선수가 따라 움직입니다. 상대 슛을 몸으로 막으세요.\n' +
       '3. 황금 구역에 골을 넣으면 특수슛 게이지가 가득 찹니다. 구역은 공격할 때마다 좌우로 바뀝니다.\n' +
       '4. 공격권이 바뀔 때마다 공 크기는 무작위입니다. 공이 골대에 닿으면 튕겨 나옵니다.\n' +
-      '5. 3골부터 추가 수비수가 나옵니다. 5 스테이지부터는 2골째에 등장해요. 파워슛과 4골에 열리는 황제펭귄으로 뚫을 수 있습니다.\n' +
+      '5. 4·8·12 스테이지부터 추가 수비수가 각각 1·2·3명 나옵니다. 초반에는 3골째에 한 명이 등장해요. 파워슛과 황제펭귄으로 뚫을 수 있습니다.\n' +
       '6. 4골부터 불덩이가 떨어집니다. 8 스테이지부터는 3골째에 시작돼요. 두 개가 동시에 올 때 맞으면 5초간 느려집니다.\n' +
       '7. 가끔 천둥이 치면 수비 중인 선수가 잠깐 작아집니다.\n' +
-      '8. 첫 선방으로 수호장갑을 해금합니다. 게이지가 100%일 때 상대 슛이 날아오는 중에 누르면 1초간 선방 범위가 넓어집니다.\n' +
-      '9. 30초 뒤 점수가 앞서면 다음 경기장으로 갑니다. 지면 이번 도전이 끝나고, 비기면 같은 경기장에서 재경기합니다.';
+      '8. 게이지가 100%면 경기 시간이 잠깐 멈추고 3초간 스킬을 고를 수 있어요. 첫 선방으로 열리는 수호장갑은 미리 준비하거나 상대 공이 날아올 때 누를 수 있습니다.\n' +
+      `9. ${MATCH_SECONDS}초 뒤 앞서면 다음 경기장으로 가요. 지면 도전이 끝나고, 비기면 같은 경기장에서 다시 합니다. ${STAGE_COUNT}경기를 모두 이기면 완주예요.`;
     $('over').classList.remove('hide');
   });
 
