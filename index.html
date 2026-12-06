@@ -6,14 +6,24 @@
 <title>헤드슛 — 1:1 대전</title>
 <meta name="theme-color" content="#0b1410">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+<link rel="preload" href="fonts/NanumSquareNeo-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+  @font-face{
+    font-family:'NanumSquareNeo';
+    src:url('fonts/NanumSquareNeo-Variable.woff2') format('woff2'),
+        url('https://hangeul.pstatic.net/hangeul_static/webfont/NanumSquareNeo/NanumSquareNeo-Variable.woff') format('woff');
+    font-weight:100 900;
+    font-style:normal;
+    font-display:swap;
+  }
   :root{
     --bg:#0b1410; --ink:#f2f6f3; --dim:#8fa398;
     --accent:#5ee07a; --danger:#ff5d6c; --line:#22322a;
+    --font-ui:'NanumSquareNeo',-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
-    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+    font-family:var(--font-ui);
     overscroll-behavior:none;user-select:none}
   #app{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
   .stage{position:relative;width:100%;height:100%;max-width:520px;max-height:920px;
@@ -358,6 +368,7 @@
   ];
   const STAGE_COUNT = VENUES.length;
   const MATCH_SECONDS = 45;
+  const CANVAS_FONT = '"NanumSquareNeo", sans-serif';
   const SKILL_CHOICE_MS = 3000;
   const CAMPAIGN_KEY = 'headshoot.campaign30';
   const SOUND_KEY = 'headshoot.soundEnabled';
@@ -1274,7 +1285,7 @@
     for(let windowX = x+8; windowX < x+width-11; windowX += 10) sceneryRect('#86b6d2', windowX, y+13, 4, 10);
     sceneryRect(color, x+2, y+32, width-4, 16);
     scenery.fillStyle = '#1f1733';
-    scenery.font = 'bold 9px sans-serif';
+    scenery.font = `bold 9px ${CANVAS_FONT}`;
     scenery.textAlign = 'center';
     scenery.fillText(sign, x+width/2, y+43);
     sceneryRect('#fac78f', x+8, y+51, width-16, 11);
@@ -1332,7 +1343,7 @@
     sceneryRect(venue.accent, 0, 803, W, 3);
     sceneryRect('#111a24', 63, 814, W-126, 31);
     scenery.fillStyle = venue.trim;
-    scenery.font = '800 15px sans-serif';
+    scenery.font = `800 15px ${CANVAS_FONT}`;
     scenery.textAlign = 'center';
     scenery.fillText(venue.sign, W/2, 835);
     return backdrop;
@@ -1367,7 +1378,7 @@
     ctx.lineWidth = 4;
     ctx.strokeRect(x, y, GOLD_ZONE_WIDTH, h);
     ctx.fillStyle = '#fff1b8';
-    ctx.font = 'bold 28px sans-serif';
+    ctx.font = `bold 28px ${CANVAS_FONT}`;
     ctx.textAlign = 'center';
     ctx.fillText('★', G.goldZoneX, TOP.y0 - 12);
     ctx.restore();
@@ -1684,7 +1695,7 @@
       ctx.fillStyle = `rgba(255,${140 + i*12},55,${1-t})`;
       ctx.fillRect(x, y - 12 - t*tail, 4 - t*2, 5 - t*2);
     }
-    ctx.font = '46px "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif';
+    ctx.font = `46px "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", ${CANVAS_FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('🔥', landingX, y-12);
@@ -1998,6 +2009,14 @@
 
   showCurrentVenue();
   resize();
+
+  // 웹폰트가 늦게 도착하면 경기장 간판과 미리보기를 새 폰트로 다시 그린다
+  if(document.fonts && document.fonts.ready){
+    document.fonts.ready.then(()=>{
+      paintedVenue = null;
+      if(!$('pick').classList.contains('hide')) showCurrentVenue();
+    }).catch(()=>{});
+  }
 })();
 </script>
 </body>
