@@ -276,7 +276,7 @@
         <strong class="venue-name" id="venueName"></strong>
       </div>
     </div>
-    <div class="label roster-label" id="rosterLabel">내 선수 <small id="rosterCount"></small></div>
+    <div class="label roster-label" id="rosterLabel">상대 선수 <small id="rosterCount"></small></div>
     <div class="grid" id="grid" role="group" aria-labelledby="rosterLabel"></div>
     <div class="spacer"></div>
     <button class="pixel-frame" id="startBtn">킥오프</button>
@@ -427,6 +427,192 @@
     {name:'월드컵경기장 · 야간전', accent:'#ffd87b', trim:'#fffbce',
       stand:'#356558', frame:'#394259', sky:'#32274c', pitch:'#386b40', roof:'peaks', tiers:4}
   ];
+
+  // ---------- 커리어에 맞춘 경기장 ----------
+  // 스토리 단계마다 다른 곳에서 뛴다: 중학교 운동장 → 고등학교 → 유스 캠프 → 프로 → 대표팀 → 월드컵 → 마지막
+  const CAREER_VENUES = [
+    {upTo: 2,  name:'중학교 운동장', setting:'school', schoolTone:'#6f7f6a',
+      sky:'#7fa6c9', pitch:'#6f8a52', accent:'#d8d2c0', trim:'#ffffff', frame:'#8a8f7d', stand:'#6b7a63'},
+    {upTo: 5,  name:'고등학교 운동장', setting:'school', schoolTone:'#5f7a68',
+      sky:'#87a9c6', pitch:'#5f8a4d', accent:'#2f6b4a', trim:'#d9f0e0', frame:'#6d7f74', stand:'#4e6357'},
+    {upTo: 9,  name:'유스 캠프 훈련장', setting:'academy',
+      sky:'#7fa8c0', pitch:'#54854a', accent:'#c8a24a', trim:'#f4e6bc', frame:'#7b7f6d', stand:'#5c6f5e'},
+    {upTo: 13, name:'프로 1군 홈구장', setting:'stadium',
+      sky:'#1b2334', pitch:'#235c3d', accent:'#e8edf9', trim:'#ffd787', frame:'#3d3a44', stand:'#5b647b', roof:'truss', tiers:3},
+    {upTo: 17, name:'원정 경기장', setting:'stadium',
+      sky:'#241b33', pitch:'#2c6546', accent:'#f26773', trim:'#f8dcc0', frame:'#592b36', stand:'#752233', roof:'kop', tiers:4},
+    {upTo: 22, name:'대표팀 홈구장', setting:'nation',
+      sky:'#1a2036', pitch:'#2b5c46', accent:'#c8333f', trim:'#f5e6c8', frame:'#2b3448', stand:'#3a4a68', roof:'bands', tiers:3},
+    {upTo: 27, name:'월드컵 경기장', setting:'stadium',
+      sky:'#273d55', pitch:'#2c6650', accent:'#fff1cd', trim:'#fc7268', frame:'#36445a', stand:'#486c6a', roof:'peaks', tiers:2},
+    {upTo: 32, name:'캡틴의 홈구장', setting:'stadium',
+      sky:'#151f37', pitch:'#205948', accent:'#a5c6f7', trim:'#e6efff', frame:'#192844', stand:'#263f73', roof:'fins', tiers:3},
+    {upTo: Infinity, name:'마지막 90분', setting:'finale',
+      sky:'#2a2036', pitch:'#2b5a41', accent:'#ffd166', trim:'#fff6d8', frame:'#3a2f3e', stand:'#5b4052', roof:'ovation', tiers:4}
+  ];
+
+  function shade(hex, amt){
+    const n = parseInt(hex.replace('#',''), 16);
+    let r = (n>>16)&255, g = (n>>8)&255, b = n&255;
+    const f = (v)=> Math.max(0, Math.min(255, Math.round(v + (amt>0 ? (255-v)*amt : v*amt))));
+    return 'rgb(' + f(r) + ',' + f(g) + ',' + f(b) + ')';
+  }
+
+  function careerVenue(stage){
+    for(const v of CAREER_VENUES) if(stage <= v.upTo) return v;
+    return CAREER_VENUES[CAREER_VENUES.length-1];
+  }
+
+  // 중학교·고등학교 운동장: 철망 펜스 + 나무 + 낮은 건물
+  function drawSchoolGround(venue){
+    // 하늘 그라디언트
+    const sky = scenery.createLinearGradient(0,0,0,132);
+    sky.addColorStop(0, venue.sky);
+    sky.addColorStop(1, '#cfe0e8');
+    sceneryRect(sky, 0, 0, W, 132);
+
+    // 구름
+    scenery.fillStyle = 'rgba(255,255,255,.62)';
+    for(const [cx, cy, cw] of [[70,34,54],[190,22,72],[340,40,60],[455,26,48]]){
+      scenery.beginPath(); scenery.ellipse(cx, cy, cw*0.5, 11, 0, 0, Math.PI*2); scenery.fill();
+      scenery.beginPath(); scenery.ellipse(cx+cw*0.18, cy-7, cw*0.32, 9, 0, 0, Math.PI*2); scenery.fill();
+    }
+
+    // 멀리 학교 건물
+    scenery.fillStyle = '#d9d3c4';
+    scenery.fillRect(28, 46, 150, 56);
+    scenery.fillStyle = '#c6bfae';
+    scenery.fillRect(28, 46, 150, 5);
+    scenery.fillStyle = '#8fa6b8';
+    for(let r=0;r<3;r++) for(let c=0;c<6;c++) scenery.fillRect(38+c*23, 56+r*14, 13, 9);
+    scenery.fillStyle = '#b8b2a3';
+    scenery.fillRect(200, 58, 96, 44);
+    scenery.fillStyle = '#8fa6b8';
+    for(let r=0;r<2;r++) for(let c=0;c<4;c++) scenery.fillRect(209+c*22, 66+r*15, 12, 10);
+
+    // 나무
+    const tree = (x, base, hh) => {
+      scenery.fillStyle = '#5a4632';
+      scenery.fillRect(x-2, base-hh*0.35, 4, hh*0.35);
+      scenery.fillStyle = '#4f7a45';
+      scenery.beginPath(); scenery.arc(x, base-hh*0.55, hh*0.30, 0, Math.PI*2); scenery.fill();
+      scenery.fillStyle = '#5f8f52';
+      scenery.beginPath(); scenery.arc(x-hh*0.16, base-hh*0.44, hh*0.22, 0, Math.PI*2); scenery.fill();
+      scenery.beginPath(); scenery.arc(x+hh*0.17, base-hh*0.47, hh*0.20, 0, Math.PI*2); scenery.fill();
+    };
+    tree(332, 102, 62); tree(372, 104, 50); tree(408, 100, 70); tree(452, 104, 54);
+    tree(18, 104, 46); tree(-8, 106, 58);
+
+    // 철망 펜스
+    scenery.strokeStyle = 'rgba(230,236,238,.5)';
+    scenery.lineWidth = 1;
+    for(let x = -6; x < W+10; x += 9){
+      scenery.beginPath(); scenery.moveTo(x, 84); scenery.lineTo(x+8, 132); scenery.stroke();
+      scenery.beginPath(); scenery.moveTo(x+8, 84); scenery.lineTo(x, 132); scenery.stroke();
+    }
+    scenery.strokeStyle = 'rgba(200,210,214,.85)';
+    scenery.lineWidth = 3;
+    scenery.beginPath(); scenery.moveTo(0, 84); scenery.lineTo(W, 84); scenery.stroke();
+    for(let x = 12; x < W; x += 84){
+      scenery.fillStyle = '#9aa4a6'; scenery.fillRect(x, 82, 3, 52);
+    }
+
+    // 잔디 밖 흙 트랙
+    scenery.fillStyle = '#8d6f52';
+    scenery.fillRect(0, 130, W, 8);
+  }
+
+  // 유스 캠프: 클럽하우스 + 훈련용 골대 + 배너
+  function drawAcademy(venue){
+    const sky = scenery.createLinearGradient(0,0,0,132);
+    sky.addColorStop(0, venue.sky);
+    sky.addColorStop(1, '#d7e6ea');
+    sceneryRect(sky, 0, 0, W, 132);
+
+    // 클럽하우스
+    scenery.fillStyle = '#e6e1d4';
+    scenery.fillRect(36, 40, 190, 62);
+    scenery.fillStyle = venue.accent;
+    scenery.fillRect(36, 40, 190, 7);
+    scenery.fillStyle = '#9fb2b8';
+    for(let c=0;c<6;c++) scenery.fillRect(48+c*30, 56, 20, 16);
+    scenery.fillStyle = '#2b3a3a';
+    scenery.fillRect(118, 78, 24, 24);
+
+    // 훈련용 미니 골대
+    scenery.strokeStyle = '#f4f7f4'; scenery.lineWidth = 3;
+    scenery.strokeRect(268, 68, 74, 34);
+    scenery.strokeStyle = 'rgba(244,247,244,.42)'; scenery.lineWidth = 1;
+    for(let x=268;x<=342;x+=10){ scenery.beginPath(); scenery.moveTo(x,68); scenery.lineTo(x,102); scenery.stroke(); }
+    for(let y=68;y<=102;y+=10){ scenery.beginPath(); scenery.moveTo(268,y); scenery.lineTo(342,y); scenery.stroke(); }
+
+    // 배너
+    scenery.fillStyle = venue.accent;
+    scenery.fillRect(360, 46, 8, 60);
+    scenery.fillRect(360, 46, 120, 20);
+    scenery.fillStyle = 'rgba(0,0,0,.18)';
+    scenery.fillRect(360, 46, 120, 4);
+
+    // 나무
+    for(const [x, hh] of [[352, 40],[486, 46]]){
+      scenery.fillStyle = '#5a4632'; scenery.fillRect(x-2, 106-hh*0.3, 4, hh*0.3);
+      scenery.fillStyle = '#4f7a45';
+      scenery.beginPath(); scenery.arc(x, 106-hh*0.55, hh*0.30, 0, Math.PI*2); scenery.fill();
+    }
+
+    // 펜스
+    scenery.strokeStyle = 'rgba(210,220,222,.55)'; scenery.lineWidth = 1;
+    for(let x=-6;x<W+10;x+=9){
+      scenery.beginPath(); scenery.moveTo(x,90); scenery.lineTo(x+8,132); scenery.stroke();
+      scenery.beginPath(); scenery.moveTo(x+8,90); scenery.lineTo(x,132); scenery.stroke();
+    }
+    scenery.strokeStyle = 'rgba(190,200,204,.9)'; scenery.lineWidth = 3;
+    scenery.beginPath(); scenery.moveTo(0,90); scenery.lineTo(W,90); scenery.stroke();
+  }
+
+  // 마지막 90분: 관중이 전부 일어나 응원하는 밤 경기
+  function drawFinale(venue){
+    // 밤하늘
+    const sky = scenery.createLinearGradient(0,0,0,132);
+    sky.addColorStop(0, '#1a1428');
+    sky.addColorStop(1, '#332741');
+    sceneryRect(sky, 0, 0, W, 132);
+    // 조명 타워 (하늘 위로)
+    for(const x of [40, W-58]){
+      scenery.fillStyle = '#2a2233';
+      scenery.fillRect(x, 4, 6, 34);
+      scenery.fillStyle = '#fff3c9';
+      scenery.fillRect(x-11, 0, 28, 9);
+      const g = scenery.createRadialGradient(x+3, 4, 2, x+3, 4, 60);
+      g.addColorStop(0, 'rgba(255,243,201,.34)');
+      g.addColorStop(1, 'rgba(255,243,201,0)');
+      scenery.fillStyle = g;
+      scenery.beginPath(); scenery.arc(x+3, 4, 60, 0, Math.PI*2); scenery.fill();
+    }
+    // 관중석 띠
+    scenery.fillStyle = venue.stand;
+    scenery.fillRect(0, 78, W, 54);
+    scenery.fillStyle = 'rgba(0,0,0,.22)';
+    scenery.fillRect(0, 78, W, 5);
+    drawStands(venue);
+    // 관중 물결 (관중석 띠 안)
+    scenery.fillStyle = 'rgba(255,209,102,.55)';
+    for(let x = 6; x < W; x += 7){
+      const y = 88 + Math.sin(x*0.22) * 4;
+      scenery.fillRect(x, y, 4, 4);
+    }
+    scenery.fillStyle = 'rgba(255,255,255,.22)';
+    for(let x = 10; x < W; x += 13){
+      const y = 104 + Math.cos(x*0.31) * 5;
+      scenery.fillRect(x, y, 3, 3);
+    }
+    // 카메라 플래시
+    scenery.fillStyle = 'rgba(255,255,255,.7)';
+    for(const [x,y] of [[84,96],[212,90],[338,100],[440,94]]){
+      scenery.beginPath(); scenery.arc(x, y, 2.2, 0, Math.PI*2); scenery.fill();
+    }
+  }
+
   const VENUE_COUNT = VENUES.length;
   const MATCH_SECONDS = 45;
   const CANVAS_FONT = '"NanumSquareNeo", sans-serif';
@@ -471,13 +657,13 @@
   }
 
   function stageSlot(){ return (stageNumber - 1) % VENUE_COUNT; }
-  function currentVenue(){ return VENUES[stageSlot()]; }
+  function currentVenue(){ return careerVenue(stageNumber); }
 
   function stageOpponent(){
     const key = `headshoot.opponents.campaign.${PLAYERS.length}.${PLAYERS[chosen].img}`;
     if(opponentSchedules.has(key)) return opponentSchedules.get(key)[stageSlot()];
-
-    const pool = PLAYERS.map((_, i) => i).filter(i => i !== chosen);
+    // 유저가 고른 선수가 첫 상대가 되고, 나머지가 이후 상대로 섞인다
+    const pool = PLAYERS.map((_, i) => i);
     let schedule;
     try { schedule = JSON.parse(localStorage.getItem(key)); } catch {}
     if(!Array.isArray(schedule) || schedule.length !== VENUE_COUNT || schedule[0] === schedule.at(-1) ||
@@ -692,7 +878,7 @@
       b.x = G.me.x; b.y = BALL_Y;
       setBadge('내 공', 'me');
       setHint(b.r > BALL_RADIUS ? '큰 공은 골대 안쪽으로!' : '황금 구역에 넣으면 특수슛 충전!');
-      if(!G.selected && beginSkillChoice(false)) return;
+      refreshSpecialBar();
     } else {
       G.phase = 'theirTurn';
       b.x = G.opp.x; b.y = OPP_FOOT - 2;
@@ -1038,15 +1224,16 @@
       setTimeout(function(){ G.opp.pose = 'idle'; }, 900);
       showToast(b.special ? '특수슛 성공!' : '골!','goal');
       burst(b.tx,b.ty,goldGoal ? '#ffd166' : '#5ee07a', goldGoal || b.special ? 42 : 30);
-      G.shake = goldGoal || b.special ? 13 : 9;
-      // 연출: 줌 + 대형 텍스트 + 꽃가루
-      G.zoom = goldGoal || b.special ? 0.14 : 0.10;
-      G.celebration = {
-        t: 0, dur: 1.25,
-        text: goldGoal ? 'GOLD GOAL!' : (b.special ? 'SPECIAL!' : 'GOAL!'),
-        color: goldGoal ? '#ffd166' : '#5ee07a'
-      };
-      spawnConfetti(goldGoal || b.special ? 90 : 60);
+      G.shake = goldGoal || b.special ? 9 : 6;
+      // 연출은 특수·황금 골에만, 짧고 작게
+      if(goldGoal || b.special){
+        G.zoom = 0.05;
+        G.celebration = {
+          t: 0, dur: 0.6,
+          text: goldGoal ? 'GOLD GOAL!' : 'SPECIAL!',
+          color: goldGoal ? '#ffd166' : '#5ee07a'
+        };
+      }
       G.gauge = goldGoal ? G.gaugeMax : Math.min(G.gaugeMax, G.gauge + 30);
       updateScore();
       unlockSpecials();
@@ -1090,14 +1277,11 @@
         burst(b.x,b.y,'#5ee07a',24);
         G.gauge = Math.min(G.gaugeMax, G.gauge + 24);
       }
-      G.shake = 8;
-      G.zoom = gloveSave ? 0.11 : 0.06;
-      G.celebration = {
-        t: 0, dur: 0.95,
-        text: gloveSave ? 'PERFECT SAVE!' : 'SAVE!',
-        color: gloveSave ? '#ffd978' : '#8ee7ff'
-      };
-      if(gloveSave) spawnConfetti(40);
+      G.shake = gloveSave ? 7 : 5;
+      G.zoom = gloveSave ? 0.04 : 0.025;
+      if(gloveSave){
+        G.celebration = { t: 0, dur: 0.5, text: 'PERFECT SAVE!', color: '#ffd978' };
+      }
       unlockSpecials();
     } else if(result !== 'goal'){
       if(result === 'post') deflect(null, -1);
@@ -1412,20 +1596,61 @@
     if(paintedVenue === venue) return backdrop;
     paintedVenue = venue;
     sceneryRect(venue.sky, 0, 0, W, FIELD_HEIGHT);
+    const daytime = venue.setting === 'school' || venue.setting === 'academy';
     const turf = scenery.createLinearGradient(0, 132, 0, 805);
-    turf.addColorStop(0, '#162b28');
-    turf.addColorStop(.49, venue.pitch);
-    turf.addColorStop(1, '#182a2d');
+    if(daytime){
+      turf.addColorStop(0, venue.pitch);
+      turf.addColorStop(.45, venue.pitch);
+      turf.addColorStop(1, shade(venue.pitch, -0.12));
+    } else {
+      turf.addColorStop(0, '#162b28');
+      turf.addColorStop(.49, venue.pitch);
+      turf.addColorStop(1, '#182a2d');
+    }
     sceneryRect(turf, 0, 132, W, 673);
-    for(let y = 140; y < 783; y += 96) sceneryRect('#ffffff09', 44, y, W-88, 48);
-    scenery.strokeStyle = '#ffffff47';
+    for(let y = 140; y < 783; y += 96) sceneryRect(daytime ? '#ffffff14' : '#ffffff09', 44, y, W-88, 48);
+    scenery.strokeStyle = daytime ? '#ffffff80' : '#ffffff47';
     scenery.lineWidth = 3;
     scenery.strokeRect(48, 136, W-96, 663);
     scenery.beginPath(); scenery.moveTo(48,H/2); scenery.lineTo(W-48,H/2); scenery.stroke();
     scenery.beginPath(); scenery.arc(W/2,H/2,80,0,Math.PI*2); scenery.stroke();
     scenery.strokeRect(86,136,W-172,145);
     scenery.strokeRect(75,624,W-150,173);
-    if(venue.setting){
+    if(venue.setting === 'school'){
+      drawSchoolGround(venue);
+    } else if(venue.setting === 'academy'){
+      drawAcademy(venue);
+    } else if(venue.setting === 'finale'){
+      drawFinale(venue);
+    } else if(venue.setting === 'nation'){
+      // 관중석 아트로 하늘까지 채우고 태극 색 띠
+      const side = artImg.side, top = artImg.top;
+      if(side.complete && side.naturalWidth && top.complete && top.naturalWidth){
+        const th = Math.min(132, top.naturalHeight * (W/top.naturalWidth));
+        scenery.drawImage(top, 0, 0, W, th);
+        const sw = 58, sh = side.naturalHeight * (sw/side.naturalWidth);
+        const tiles = Math.ceil(700/sh) + 1;
+        for(let i = 0; i < tiles; i++){
+          const y = 132 + i*sh;
+          scenery.drawImage(side, 0, y, sw, sh+1);
+          scenery.save(); scenery.translate(W, 0); scenery.scale(-1,1);
+          scenery.drawImage(side, 0, y, sw, sh+1);
+          scenery.restore();
+        }
+        const lg = scenery.createLinearGradient(0,0,60,0);
+        lg.addColorStop(0,'rgba(0,0,0,.50)'); lg.addColorStop(1,'rgba(0,0,0,0)');
+        scenery.fillStyle = lg; scenery.fillRect(0, 132, 62, 672);
+        scenery.save(); scenery.translate(W,0); scenery.scale(-1,1);
+        scenery.fillStyle = lg; scenery.fillRect(0, 132, 62, 672);
+        scenery.restore();
+      } else {
+        drawStands(venue);
+      }
+      scenery.fillStyle = 'rgba(200,51,63,.34)';
+      scenery.fillRect(0, 0, W, 6);
+      scenery.fillStyle = 'rgba(245,230,200,.26)';
+      scenery.fillRect(0, 6, W, 3);
+    } else if(venue.setting === 'street' || venue.setting === 'village'){
       drawStreet(venue);
     } else {
       // --- 관중석: 픽셀 아트 ---
@@ -1525,40 +1750,19 @@
   function drawCombo(){
     if(G.combo < 2) return;
     const pop = G.comboPop;
-    const scale = 1 + pop*0.5;
-    const y = 320;
+    const scale = 1 + pop*0.18;
+    const y = 300;
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.globalAlpha = 0.92;
-
-    // 배경 띠
-    const bw = 150 * scale, bh = 40 * scale;
-    const bg = ctx.createLinearGradient(W/2-bw/2, 0, W/2+bw/2, 0);
-    bg.addColorStop(0, 'rgba(94,224,122,0)');
-    bg.addColorStop(0.5, 'rgba(94,224,122,0.18)');
-    bg.addColorStop(1, 'rgba(94,224,122,0)');
-    ctx.fillStyle = bg;
-    ctx.fillRect(W/2-bw/2, y-bh/2, bw, bh);
-
-    // 숫자
-    ctx.font = '900 ' + Math.round(34*scale) + 'px NanumSquareNeo, system-ui, sans-serif';
-    ctx.lineWidth = 6; ctx.lineJoin = 'round';
-    ctx.strokeStyle = 'rgba(6,16,12,.85)';
-    ctx.strokeText(G.combo + ' COMBO', W/2, y);
-    const cg = ctx.createLinearGradient(0, y-18, 0, y+18);
-    cg.addColorStop(0, '#ffffff');
-    cg.addColorStop(0.6, G.combo >= 5 ? '#ffd166' : '#5ee07a');
-    cg.addColorStop(1, G.combo >= 5 ? '#ffb020' : '#3fb85c');
-    ctx.fillStyle = cg;
-    ctx.fillText(G.combo + ' COMBO', W/2, y);
-
-    // 게이지 보너스 안내
-    if(G.combo >= 3){
-      ctx.font = '700 ' + Math.round(13*scale) + 'px NanumSquareNeo, system-ui, sans-serif';
-      ctx.fillStyle = 'rgba(255,214,102,.92)';
-      ctx.fillText('게이지 +' + Math.round((G.combo-1)*8) + '%', W/2, y + 30*scale);
-    }
+    ctx.globalAlpha = 0.78;
+    ctx.font = '900 ' + Math.round(17*scale) + 'px NanumSquareNeo, system-ui, sans-serif';
+    ctx.lineWidth = 4; ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(6,16,12,.75)';
+    const txt = G.combo + ' COMBO';
+    ctx.strokeText(txt, W/2, y);
+    ctx.fillStyle = G.combo >= 5 ? '#ffd166' : '#8ee9a5';
+    ctx.fillText(txt, W/2, y);
     ctx.restore();
   }
 
@@ -1566,35 +1770,21 @@
     const c = G.celebration;
     if(!c) return;
     const p = Math.min(c.t / c.dur, 1);
-    const pop = p < 0.13 ? (p/0.13) : 1;
-    const fade = p > 0.72 ? Math.max(0, 1 - (p-0.72)/0.28) : 1;
-    const size = 52 * (0.6 + 0.4*pop) * (1 + 0.04*Math.sin(p*Math.PI*3));
+    const pop = p < 0.12 ? (p/0.12) : 1;
+    const fade = p > 0.62 ? Math.max(0, 1 - (p-0.62)/0.38) : 1;
+    const size = 30 * (0.75 + 0.25*pop);
     ctx.save();
-    ctx.globalAlpha = fade;
+    ctx.globalAlpha = fade * 0.95;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.font = '900 ' + Math.round(size) + 'px NanumSquareNeo, system-ui, sans-serif';
-    const cy = H*0.50;
-    // 외곽선
-    ctx.lineWidth = Math.round(size*0.13);
-    ctx.strokeStyle = 'rgba(6,16,12,.92)';
+    const cy = H*0.46;
+    ctx.lineWidth = Math.round(size*0.14);
+    ctx.strokeStyle = 'rgba(6,16,12,.85)';
     ctx.lineJoin = 'round';
     ctx.strokeText(c.text, W/2, cy);
-    // 채우기
-    const grd = ctx.createLinearGradient(0, cy-size*0.5, 0, cy+size*0.5);
-    grd.addColorStop(0, '#ffffff');
-    grd.addColorStop(0.55, c.color);
-    grd.addColorStop(1, c.color);
-    ctx.fillStyle = grd;
+    ctx.fillStyle = c.color;
     ctx.fillText(c.text, W/2, cy);
-    // 광휘
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = fade * 0.5;
-    const g2 = ctx.createRadialGradient(W/2, cy, 10, W/2, cy, size*2.6);
-    g2.addColorStop(0, c.color);
-    g2.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = g2;
-    ctx.beginPath(); ctx.arc(W/2, cy, size*2.6, 0, Math.PI*2); ctx.fill();
     ctx.restore();
   }
 
@@ -1758,6 +1948,127 @@
   }
 
   // 캐릭터: 픽셀 스프라이트를 발 기준으로 그림
+
+  // ---------- 내 캐릭터 (뒷모습, 스테이지마다 조금씩 자란다) ----------
+  // 스테이지가 오를수록 키가 서서히 크고 유니폼이 바뀐다. 항상 골대 쪽(위)을 보는 뒷모습.
+  function myCareerLook(stage){
+    // 1 → 33 스테이지 동안 0.86 → 1.12 로 연속 성장
+    const t = Math.max(0, Math.min(1, (stage - 1) / 32));
+    const grow = 0.86 + t * 0.26;
+    // 유니폼은 구간마다
+    if(stage <= 2)  return {kit:'tee',    grow, hair:'#2b1e16', jersey:'#e6ecf0', trim:'#9fb2bc', number:null, band:false, sock:'#eef3f6'};
+    if(stage <= 9)  return {kit:'school', grow, hair:'#2b1e16', jersey:'#2f6b4a', trim:'#d9f0e0', number:null, band:false, sock:'#2f6b4a'};
+    if(stage <= 17) return {kit:'pro',    grow, hair:'#2b1e16', jersey:'#f4f8f6', trim:'#2f6b4a', number:9,    band:false, sock:'#f4f8f6'};
+    if(stage <= 22) return {kit:'nation', grow, hair:'#2b1e16', jersey:'#c8333f', trim:'#f5e6c8', number:7,    band:false, sock:'#c8333f'};
+    return           {kit:'captain', grow, hair:'#2b1e16', jersey:'#f4f8f6', trim:'#c8333f', number:10,   band:true,  sock:'#f4f8f6'};
+  }
+
+  function drawMyPlayer(x, footY, h, player){
+    const look = myCareerLook(stageNumber);
+    const H2 = h * look.grow;
+    const U = H2 / 30;
+    const pose = player.pose || 'idle';
+    const motion = Math.min(1, Math.abs(player.motion || 0));
+    const step = (1 - Math.cos((player.step || 0) * 2)) / 2;
+    const kick = Math.sin(Math.PI * (player.kick || 0) / 0.32);
+    const lean = (player.motion || 0) * 0.08;
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,.36)';
+    ctx.beginPath(); ctx.ellipse(x, footY, U*9.0, U*2.5, 0, 0, Math.PI*2); ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    ctx.translate(x, footY);
+    ctx.rotate(lean);
+    ctx.imageSmoothingEnabled = false;
+
+    const P = (cx, cy, w, hh, col) => {
+      ctx.fillStyle = col;
+      ctx.fillRect(Math.round(cx*U), Math.round(cy*U), Math.max(1, Math.round(w*U)), Math.max(1, Math.round(hh*U)));
+    };
+    const skin = '#e9d8c9', skinDark = '#d3bda9';
+    const shorts = look.kit === 'tee' ? '#37454f' : (look.kit === 'nation' ? '#1e2a44' : '#202c28');
+
+    // 다리
+    const swing = pose === 'run' ? step * motion * 2.4 : 0;
+    const lift  = pose === 'run' ? step * motion * 1.0 : 0;
+    const klift = kick * 3.0;
+    // 왼다리
+    P(-4.6, -12.0 + lift*0.3, 3.5, 12.0 - lift*0.3, skin);
+    P(-4.8, -4.0 + lift*0.3, 3.9, 4.0 - lift*0.3, look.sock);
+    P(-5.0, -1.6, 4.3, 1.6, '#161e1a');
+    // 오른다리
+    P(1.1, -12.0 - klift + lift*0.3, 3.5, 12.0 + klift - lift*0.3, skin);
+    P(0.9, -4.0 - klift, 3.9, 4.0, look.sock);
+    P(0.7, -1.6 - klift, 4.3, 1.6, '#161e1a');
+
+    // 반바지
+    P(-5.6, -16.6, 11.2, 4.9, shorts);
+    P(-5.6, -16.6, 11.2, 1.0, 'rgba(255,255,255,.14)');
+
+    // 상의 (등판) — 어깨가 좁고 허리가 살짝 좁은 실루엣
+    P(-6.0, -26.0, 12.0, 10.0, look.jersey);
+    // 어깨선
+    P(-6.0, -26.0, 12.0, 1.3, look.trim);
+    // 옆 트림
+    P(-6.0, -26.0, 1.0, 10.0, look.trim);
+    P(5.0, -26.0, 1.0, 10.0, look.trim);
+    // 등판 음영 (왼쪽 어둡게)
+    ctx.globalAlpha = 0.07; P(-6.0, -26.0, 3.4, 10.0, '#000000'); ctx.globalAlpha = 1;
+
+    // 등번호
+    if(look.number !== null){
+      ctx.save();
+      ctx.fillStyle = (look.kit === 'pro' || look.kit === 'captain') ? '#2f6b4a'
+                    : (look.kit === 'nation' ? '#f5e6c8' : '#ffffff');
+      ctx.font = '900 ' + Math.round(U*5.0) + 'px NanumSquareNeo, system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(look.number), 0, -20.4*U);
+      ctx.restore();
+    }
+
+    // 주장 완장 (왼팔 위)
+    if(look.band) P(-8.0, -24.2, 2.2, 1.5, '#ffd166');
+
+    // 팔
+    if(pose === 'block'){
+      P(-11.0, -27.2, 5.0, 2.0, look.jersey);   // 소매
+      P(-13.6, -27.2, 2.8, 2.0, skin);
+      P(6.0, -27.2, 5.0, 2.0, look.jersey);
+      P(10.8, -27.2, 2.8, 2.0, skin);
+    } else if(pose === 'windup'){
+      P(-8.2, -25.4, 2.3, 5.8, look.jersey);
+      P(-8.2, -19.6, 2.3, 2.1, skin);
+      P(5.9, -25.4, 2.3, 5.8, look.jersey);
+      P(5.9, -19.6, 2.3, 2.1, skin);
+    } else {
+      const a = pose === 'run' ? (step*2-1) * motion * 1.6 : 0;
+      P(-7.7, -25.8 + a, 2.1, 6.6, look.jersey);
+      P(-7.7, -19.2 + a, 2.1, 1.9, skin);
+      P(5.6, -25.8 - a, 2.1, 6.6, look.jersey);
+      P(5.6, -19.2 - a, 2.1, 1.9, skin);
+    }
+
+    // 목
+    P(-1.7, -27.4, 3.4, 1.6, skinDark);
+
+    // 머리 (뒷통수) — 살짝 둥글게
+    P(-4.6, -33.4, 9.2, 6.2, look.hair);
+    P(-5.1, -32.4, 1.0, 3.9, look.hair);   // 왼쪽 옆머리
+    P(4.1, -32.4, 1.0, 3.9, look.hair);    // 오른쪽 옆머리
+    P(-3.4, -33.0, 3.6, 1.0, '#3d2a1e');   // 정수리 하이라이트
+    // 귀
+    P(-5.1, -31.0, 1.0, 1.9, skin);
+    P(4.1, -31.0, 1.0, 1.9, skin);
+    // 목덜미 그림자
+    ctx.globalAlpha = 0.18; P(-3.0, -27.6, 6.0, 1.2, '#000000'); ctx.globalAlpha = 1;
+
+    ctx.restore();
+    return {w: U*12, h: H2};
+  }
+
   function drawSprite(sprite, x, footY, h, flip, player){
     const img = sprites[sprite];
     if(!img || !img.complete || !img.naturalWidth) return;
@@ -2294,7 +2605,7 @@
     if(G.phase === 'theirTurn'){
       G.ball.x = o.x;
       G.aiDelay -= dt;
-      if(!G.skillChoice && G.aiDelay <= 0 && !beginSkillChoice(true)) aiShoot();
+      if(G.aiDelay <= 0) aiShoot();
     }
 
     const b = G.ball;
@@ -2389,7 +2700,7 @@
     }
 
     // 내 캐릭터
-    drawSprite(PLAYERS[chosen].img, G.me.x, MY_FOOT, MY_H, false, G.me);
+    drawMyPlayer(G.me.x, MY_FOOT, MY_H, G.me);
 
     drawHazards();
     drawGuardianGlove();
