@@ -2166,8 +2166,8 @@
     }
 
     const PROFILES = {
-      short:    profile(11.5, 1, 0.22),
-      curly:    profile(12.5, 1, 0.18),
+      short:    profile(11.0, 1, 0.24),
+      curly:    profile(13.0, 1, 0.16),
       afro:     profile(14.0, 1, 0.14),
       fade:     profile(10.8, 1, 0.26),
       buzz:     profile(10.6, 1, 0.28),
@@ -2186,14 +2186,16 @@
     }
     // 곱슬: 실루엣 안쪽 가장자리에만 컬 결 (밖으로 튀지 않게)
     if(st.style === 'curly'){
-      for(let i = 1; i < 13; i++){
+      // 위·옆 윤곽을 1px씩 들쭉날쭉하게 (곱슬 결)
+      for(let i = 1; i < 14; i++){
         const hw = HW[i]; if(!hw) continue;
-        if(i % 2 === 0){
-          P(20-hw, hy0+i, 1, 1, mixHex(st.hair, '#000000', 0.5));
-          P(20+hw-1, hy0+i, 1, 1, mixHex(st.hair, '#000000', 0.5));
+        if(i % 2 === 1){
+          P(20-hw-1, hy0+i, 1, 1, st.hair);
+          P(20+hw, hy0+i, 1, 1, st.hair);
         }
       }
-      P(9, 6, 22, 2, st.hair);
+      P(20-HW[2]-1, hy0+2, 2, 1, st.hair);
+      P(20+HW[2], hy0+2, 2, 1, st.hair);
     }
     // 아프로: 옆을 크게 부풀림
     if(st.style === 'afro'){
@@ -2229,10 +2231,11 @@
     }
     // 포니테일: 목 뒤로 낮게 묶은 꼬리
     if(st.style === 'pony'){
-      P(18, 17, 6, 3, st.hair);
-      P(19, 20, 4, 3, st.hair);
-      P(19, 23, 3, 2, hairDark);
-      P(19, 17, 4, 1, st.hair2);
+      // 뒤통수 아래쪽으로 모아 묶은 짧은 꼬리 (목 아래로 흐르지 않게)
+      P(15, 15, 11, 2, st.hair);
+      P(17, 17, 8, 2, st.hair);
+      P(18, 18, 6, 1, hairDark);
+      P(17, 16, 6, 1, st.hair2);
     }
 
     // 좌우 그늘 (실루엣 안쪽만)
@@ -2246,9 +2249,9 @@
         P(20+hw-3, hy0+i, 1, 1, hairDark);
       }
     }
-    // 정수리 빛
-    P(16, 5, 8, 1, mixHex(st.hair, st.hair2, 0.40));
-    P(15, 6, 10, 1, mixHex(st.hair, st.hair2, 0.18));
+    // 정수리 빛 (가운데만 옅게)
+    P(17, 5, 6, 1, mixHex(st.hair, st.hair2, 0.22));
+    P(16, 6, 8, 1, mixHex(st.hair, st.hair2, 0.10));
 
     // 귀 (가장 넓은 높이에)
     const earW = HW[8] || 10;
