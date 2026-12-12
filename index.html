@@ -32,6 +32,9 @@
     background:#0e1a13;overflow:hidden}
   .arena{position:absolute;inset:var(--hud-height) 0 var(--controls-height)}
   canvas{display:block;width:100%;height:100%;touch-action:none}
+  #match3d{position:absolute;inset:0;pointer-events:none}
+  #match3d[hidden]{display:none}
+  #cv{position:relative}
 
   .screen{position:absolute;inset:0;display:flex;flex-direction:column;padding:22px 18px;
     overflow-y:auto;z-index:10;background:linear-gradient(180deg,#0e1a13,#0b1410)}
@@ -292,7 +295,8 @@
     <div class="match-venue" id="matchVenue"></div>
     <div class="gaugewrap" id="gaugewrap"><i id="gaugefill"></i></div>
   </div>
-  <div class="arena" id="arena">
+  <div class="arena" id="arena" data-renderer="canvas2d">
+    <canvas id="match3d" hidden aria-hidden="true"></canvas>
     <canvas id="cv"></canvas>
     <div class="turnbadge hide" id="turnBadge">내 공</div>
     <div class="match-effects" id="matchEffects"></div>
@@ -744,7 +748,9 @@
   });
 
   // ---------- 캔버스 ----------
-  const cv = $('cv'), ctx = cv.getContext('2d');
+  const cv = $('cv'), effects = cv.getContext('2d');
+  let ctx = effects;
+  let matchRenderer;
   const W = 520, H = 920;
   const FIELD_HEIGHT = 806;
   let scale = 1, offX = 0, offY = 0;
@@ -756,7 +762,8 @@
     cv.style.width = r.width+'px'; cv.style.height = r.height+'px';
     scale = Math.min(r.width/W, r.height/FIELD_HEIGHT);
     offX = (r.width - W*scale)/2; offY = (r.height - FIELD_HEIGHT*scale)/2;
-    ctx.setTransform(dpr*scale,0,0,dpr*scale,dpr*offX,dpr*offY);
+    effects.setTransform(dpr*scale,0,0,dpr*scale,dpr*offX,dpr*offY);
+    matchRenderer?.resize(r.width, r.height, scale, dpr);
   }
   window.addEventListener('resize', resize);
 
@@ -1470,6 +1477,7 @@
   backdrop.height = FIELD_HEIGHT;
   const scenery = backdrop.getContext('2d');
   let paintedVenue;
+  let backdropRevision = 0;
 
   function sceneryRect(color, x, y, width, height){
     scenery.fillStyle = color;
@@ -1613,6 +1621,7 @@
     const venue = currentVenue();
     if(paintedVenue === venue) return backdrop;
     paintedVenue = venue;
+    backdropRevision++;
     sceneryRect(venue.sky, 0, 0, W, FIELD_HEIGHT);
     const daytime = venue.setting === 'school' || venue.setting === 'academy';
     const turf = scenery.createLinearGradient(0, 132, 0, 805);
@@ -1911,16 +1920,18 @@
     ctx.restore();
   }
 
-  function drawGoldZone(){
+  function drawGoldZone(drawSurface){
     const x = G.goldZoneX - GOLD_ZONE_WIDTH/2;
     const y = TOP.y0 + 5;
     const h = TOP.y1 - TOP.y0 - 10;
     ctx.save();
-    ctx.fillStyle = 'rgba(255,209,102,.32)';
-    ctx.fillRect(x, y, GOLD_ZONE_WIDTH, h);
-    ctx.strokeStyle = '#ffd166';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(x, y, GOLD_ZONE_WIDTH, h);
+    if(drawSurface){
+      ctx.fillStyle = 'rgba(255,209,102,.32)';
+      ctx.fillRect(x, y, GOLD_ZONE_WIDTH, h);
+      ctx.strokeStyle = '#ffd166';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(x, y, GOLD_ZONE_WIDTH, h);
+    }
     ctx.fillStyle = '#fff1b8';
     ctx.font = `bold 28px ${CANVAS_FONT}`;
     ctx.textAlign = 'center';
@@ -2354,7 +2365,27 @@
     return {w,h};
   }
 
-  function drawBall(){
+  function drawPlayers(count, renderer){
+    try {
+      if(renderer) ctx = renderer.capturePlayer(1, G.opp.x, OPP_FOOT);
+      drawSprite(oppPlayer().img, G.opp.x, OPP_FOOT, OPP_H, true, G.opp);
+      for(let i=0;i<count;i++){
+        const defender = G.blockers[i];
+        const {x, footY} = defender;
+        if(renderer) ctx = renderer.capturePlayer(i + 2, x, footY);
+        if(defender.pose !== 'block') defender.pose = 'run';
+        ctx.fillStyle = '#ffd166';
+        ctx.beginPath(); ctx.ellipse(x, footY+3, 17, 5, 0, 0, Math.PI*2); ctx.fill();
+        drawSprite(defender.sprite, x, footY, BLOCKER_H, false, defender);
+      }
+      if(renderer) ctx = renderer.capturePlayer(0, G.me.x, MY_FOOT);
+      drawMyPlayer(G.me.x, MY_FOOT, MY_H, G.me);
+    } finally {
+      ctx = effects;
+    }
+  }
+
+  function drawBall(drawBody){
     const b = G.ball;
     const r = b.r;
     if(b.live && b.special === 'penguin') drawPenguinEscort(b);
@@ -2379,6 +2410,24 @@
       ctx.restore();
     }
 
+    if(drawBody) drawBallBody(b);
+
+    // 특수슛 광휘
+    if(b.live && b.special){
+      const glow = b.special === 'penguin' ? '120,230,255' : '255,150,90';
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const gg = ctx.createRadialGradient(b.x, b.y, r*0.6, b.x, b.y, r*2.4);
+      gg.addColorStop(0, 'rgba('+glow+',.30)');
+      gg.addColorStop(1, 'rgba('+glow+',0)');
+      ctx.fillStyle = gg;
+      ctx.beginPath(); ctx.arc(b.x, b.y, r*2.4, 0, Math.PI*2); ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function drawBallBody(b){
+    const r = b.r;
     ctx.save();
     // 그림자
     ctx.fillStyle = 'rgba(0,0,0,.34)';
@@ -2417,18 +2466,6 @@
     ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI*2); ctx.fill();
     ctx.restore();
 
-    // 특수슛 광휘
-    if(b.live && b.special){
-      const glow = b.special === 'penguin' ? '120,230,255' : '255,150,90';
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      const gg = ctx.createRadialGradient(b.x, b.y, r*0.6, b.x, b.y, r*2.4);
-      gg.addColorStop(0, 'rgba('+glow+',.30)');
-      gg.addColorStop(1, 'rgba('+glow+',0)');
-      ctx.fillStyle = gg;
-      ctx.beginPath(); ctx.arc(b.x, b.y, r*2.4, 0, Math.PI*2); ctx.fill();
-      ctx.restore();
-    }
   }
 
   function drawPenguinEscort(ball){
@@ -2871,39 +2908,34 @@
     if(G.zoom > 0.0005) G.zoom *= 0.90; else G.zoom = 0;
     if(G.comboPop > 0.001) G.comboPop *= 0.90; else G.comboPop = 0;
 
+    const zoom = 1 + G.zoom;
+    const shakeX = G.shake ? (Math.random()-0.5)*G.shake : 0;
+    const shakeY = G.shake ? (Math.random()-0.5)*G.shake : 0;
+    G.shake *= 0.86;
+    if(G.shake < 0.4) G.shake = 0;
+    const renderer = matchRenderer?.available ? matchRenderer : null;
+    const showGoldZone = G.phase === 'mine' || (G.phase === 'flyingUp' && G.ball.live);
+
     ctx.save();
-    if(G.shake > 0){
-      ctx.translate((Math.random()-0.5)*G.shake, (Math.random()-0.5)*G.shake);
-      G.shake *= 0.86; if(G.shake < 0.4) G.shake = 0;
-    }
-    if(G.zoom > 0.0005){
-      const z = 1 + G.zoom;
-      ctx.translate(W/2, H/2);
-      ctx.scale(z, z);
-      ctx.translate(-W/2, -H/2);
-    }
-    drawField();
-    drawGoal(TOP, true);
-    if(G.phase === 'mine' || (G.phase === 'flyingUp' && G.ball.live)) drawGoldZone();
-    drawGoal(BOT, false);
+    ctx.translate(W/2 + shakeX, FIELD_HEIGHT/2 + shakeY);
+    ctx.scale(zoom, zoom);
+    ctx.translate(-W/2, -FIELD_HEIGHT/2);
 
-    // 상대 캐릭터 (위, 아래를 봄)
-    drawSprite(oppPlayer().img, G.opp.x, OPP_FOOT, OPP_H, true, G.opp);
-    for(let i=0;i<count;i++){
-      const defender = G.blockers[i];
-      const {x, footY} = defender;
-      if(defender.pose !== 'block') defender.pose = 'run';
-      ctx.fillStyle = '#ffd166';
-      ctx.beginPath(); ctx.ellipse(x, footY+3, 17, 5, 0, 0, Math.PI*2); ctx.fill();
-      drawSprite(defender.sprite, x, footY, BLOCKER_H, false, defender);
+    if(!renderer){
+      drawField();
+      drawGoal(TOP, true);
     }
-
-    // 내 캐릭터
-    drawMyPlayer(G.me.x, MY_FOOT, MY_H, G.me);
+    if(showGoldZone) drawGoldZone(!renderer);
+    if(!renderer) drawGoal(BOT, false);
+    drawPlayers(count, renderer);
+    if(renderer){
+      renderer.render({backdrop:venueBackdrop(), revision:backdropRevision, playerCount:2 + count,
+        shot:G.ball, goldX:showGoldZone ? G.goldZoneX : null, zoom, shakeX, shakeY});
+    }
 
     drawHazards();
     drawGuardianGlove();
-    drawBall();
+    drawBall(!renderer);
     if(G.phase === 'mine') drawAim();
     drawParticles();
     drawCombo();
@@ -3173,6 +3205,13 @@
   buildSpecialBar();
   showCurrentVenue();
   resize();
+  import('./match-renderer.js').then(({createMatchRenderer})=>{
+    matchRenderer = createMatchRenderer($('match3d'), {
+      width:W, height:FIELD_HEIGHT, homeGoal:BOT, awayGoal:TOP,
+      goldWidth:GOLD_ZONE_WIDTH, playerSlots:2 + G.blockers.length
+    });
+    resize();
+  }).catch(error=>console.warn('Three.js 경기 화면을 초기화하지 못했습니다.', error));
 
   // 웹폰트가 로드되면 명동 간판과 미리보기를 다시 그린다
   if(document.fonts && document.fonts.ready){
